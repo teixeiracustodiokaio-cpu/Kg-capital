@@ -72,7 +72,7 @@ function entrada(){
 function predio(){
  const t=Object.keys(EQ).map(calc),soma=k=>t.reduce((s,x)=>s+(x[k]||0),0),falta=t.some(x=>x.valor==null);
  let h=`<div class="sum">${[['Patrimônio',falta?null:soma('valor')],['Custo',soma('custo')],['Não realizado',falta?null:soma('res')],['Proventos',soma('prov')]].map(([n,v])=>`<div><small>${n}</small><b>${brl(v)}</b></div>`).join('')}</div>${falta?'<small>Falta cotação ou o saldo do CDB para calcular o total.</small>':''}
- <button class="btn" id="atualizar">Atualizar</button><h2>Sede</h2><small>Arraste para os lados para girar, use dois dedos para aproximar e toque para entrar.</small><div id="cena"></div>${dentro?'<button class="btn" id="fora">Voltar ao prédio</button>':''}`;
+ <button class="btn" id="atualizar">Atualizar</button><h2>Sede</h2><small>Arraste para os lados para girar, use dois dedos para aproximar e toque para entrar.</small><div id="cena"></div>${dentro?'<button class="btn" id="fora">Voltar ao prédio</button>':''}${dentro&&andar?`<button class="btn" data-r="${andar}">Relatório do chefe</button>`:''}`;
  h+=ANDARES.map(([n,nome])=>`<button class="andar" data-a="${n}" aria-pressed="${n===andar}"><span>${n?n+'º':'Térreo'} ${nome}</span><span>${n?Object.values(EQ).filter(f=>f[1]===n).length:'CEO'}</span></button>`).join('');
  h+=`<h2 id="sala">${ANDARES.find(x=>x[0]===andar)[1]}</h2>`;
  if(!andar)h+=`<blockquote>Bom dia, diretor. Toque em um andar para visitar a equipe.</blockquote><button class="btn" id="desfazer">Desfazer o último lançamento (de qualquer ativo)</button>
@@ -103,6 +103,7 @@ document.addEventListener('click',async e=>{
   if(await chamar({acao:'ler'})){try{localStorage.setItem('kgurl',url)}catch(e){}predio()}}
  else if(s.a){andar=+s.a;dentro=true;predio();$('cena').scrollIntoView()}
  else if(s.f)ficha(s.f);
+ else if(s.r)relatorio(+s.r);
  else if(b.id==='fora'){dentro=false;andar=0;predio();$('cena').scrollIntoView()}
  else if(b.id==='atualizar'){if(await chamar({acao:'ler'}))predio()}
  else if(b.id==='desfazer'){if(!s.ok){s.ok=1;b.textContent='Toque de novo para confirmar';return}if(await chamar({acao:'desfazer'}))predio()}
@@ -189,22 +190,43 @@ function montar(){
  cen.add(new THREE.AmbientLight(0xffffff,0.75));const l=new THREE.DirectionalLight(0xfff0d0,0.75);l.position.set(5,10,8);cen.add(l);
  if(!dentro)return exterior();
  if(!andar)return salaCeo();
- const eq=dados.funcionarios.filter(f=>+f.andar===andar),col=Math.min(3,eq.length||1),lin=Math.max(1,Math.ceil(eq.length/col));
- const larg=col*3+1,fundo=lin*3+1;giro=0.2;alto=0.6;base=Math.max(larg,fundo)*1.25+3;
- peca(cx(larg,0.2,fundo),CINZA,0,-0.1,0);peca(cx(larg,2.8,0.2),0x1b1b1e,0,1.4,-fundo/2);peca(cx(0.2,2.8,fundo),0x2b2b30,-larg/2,1.4,0);
- peca(cx(larg,0.08,0.05),OURO,0,2.3,-fundo/2+0.13);
+ const eq=dados.funcionarios.filter(f=>+f.andar===andar),col=Math.max(3,Math.ceil(Math.sqrt(eq.length))),lin=Math.max(1,Math.ceil(eq.length/col));
+ const esc3=Math.min(1,3/col,3/lin);giro=0.12;alto=0.8;base=21;
+ peca(cx(13,0.2,14),CINZA,0,-0.1,0);peca(cx(13,4.6,0.2),0x1b1b1e,0,2.3,-7);peca(cx(0.2,4.6,14),0x2b2b30,-6.5,2.3,0);
+ quadro(FRASES[andar]);
+ const sala=cen,grupo=new THREE.Group();grupo.scale.setScalar(esc3);grupo.position.z=-1.5;sala.add(grupo);cen=grupo;
  eq.forEach((f,i)=>{
-  const x=(i%col-(col-1)/2)*3,z=(Math.floor(i/col)-(lin-1)/2)*3-0.4,d={f:f.ativo};
-  mesa(x,z,1.9,d);pessoa(x,z,[0x17171a,0x3c3c44,0x26272e,0x55555d][i%4],[0xe0ac82,0x9c6b48,0xc98e66,0x6f4630][i%4],[0x171210,0x4a2e1b,0x8a6a3a][i%3],[OURO,0x8a1f2d,0x33415c][i%3],d);
-  const s=placa(f.nome+' · '+f.ativo,x,2.4,z,2.6);s.userData=d;alvos.push(s);
+  const x=(i%col-(col-1)/2)*3.8,z=(Math.floor(i/col)-(lin-1)/2)*3-0.4,d={f:f.ativo};
+  mesa(x,z,1.9,d);pessoa(x,z,[0x17171a,0x3c3c44,0x26272e,0x55555d][i%4],[0xe0ac82,0x9c6b48,0xc98e66,0x6f4630][i%4],[0x171210,0x4a2e1b,0x8a6a3a][i%3],[0x8a1f2d,0x33415c,0x2f4a36][i%3],d);
+  const s=placa(f.nome+' · '+f.ativo,x,2.4,z,3);s.userData=d;alvos.push(s);
  });
- if(!eq.length)placa('Departamento vazio',0,1.5,0,4);
+ cen=sala;
+ const d={r:andar};
+ peca(cx(3.6,0.12,2.4),OURO,0,0.02,5);mesa(0,4.6,2.4,d);pessoa(0,4.6,PRETO,0xc98e66,0x171210,OURO,d);
+ const s=placa('Chefe · '+CHEFES[andar],0,2.4,4.6,3.2);s.userData=d;alvos.push(s);
+}
+const CHEFES=['','Helena','Ricardo','Beatriz','Daniel','Marina','Otto'];
+const FRASES=['','Disciplina hoje, liberdade amanhã.','Constância vence a pressa.','Segurança também é estratégia.','Pense grande, sem fronteiras.','Tijolo por tijolo, renda por renda.','Aprender é o primeiro investimento.'];
+function quadro(frase){
+ const c=document.createElement('canvas');c.width=1024;c.height=200;const g=c.getContext('2d');
+ g.fillStyle='#0b0b0c';g.fillRect(0,0,1024,200);g.strokeStyle='#c9a24b';g.lineWidth=16;g.strokeRect(0,0,1024,200);
+ g.fillStyle='#eeeeee';g.font='italic 56px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.fillText(frase,512,102,960);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(9,9*200/1024),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
+ m.position.set(0,3.5,-6.86);cen.add(m);
+}
+function relatorio(n){
+ const eq=dados.funcionarios.filter(f=>+f.andar===n),t=eq.map(f=>calc(f.ativo));
+ const soma=k=>t.some(x=>x[k]==null)?null:t.reduce((s,x)=>s+x[k],0);
+ $('tela').innerHTML=`<button class="btn" data-a="${n}">Voltar ao andar</button><h2>Relatório de ${CHEFES[n]}</h2><small>${ANDARES.find(x=>x[0]===n)[1]}</small>
+ <blockquote>Diretor, minha equipe tem ${eq.length} funcionário(s).<br>Valor atual: ${brl(soma('valor'))}<br>Custo: ${brl(soma('custo'))}<br>Não realizado: ${brl(soma('res'))}<br>Realizado: ${brl(soma('real'))}<br>Proventos: ${brl(soma('prov'))}</blockquote>
+ ${eq.map((f,i)=>{const c=t[i];return`<button class="mesa" data-f="${f.ativo}"><span><b>${EQ[f.ativo][0]}</b> (${f.ativo})<br><small>${f.tipo==='MANUAL'?'':c.q.toLocaleString('pt-BR')+' unid. · '}Custo ${brl(c.custo)}<br>Valor ${brl(c.valor)} · Resultado ${brl(c.res)}${c.res!=null&&c.custo?' ('+(c.res/c.custo*100).toFixed(1).replace('.',',')+'%)':''}<br>Proventos ${brl(c.prov)}</small></span></button>`}).join('')}`;
+ scrollTo(0,0);
 }
 function tocar(e){
  const b=R.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
  ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);
  const h=ray.intersectObjects(alvos)[0];if(!h||ocupado)return;const d=h.object.userData;
- if(d.f)ficha(d.f);else{andar=d.a;dentro=true;predio();$('cena').scrollIntoView()}
+ if(d.f)ficha(d.f);else if(d.r)relatorio(d.r);else{andar=d.a;dentro=true;predio();$('cena').scrollIntoView()}
 }
 function cena3d(){
  try{
