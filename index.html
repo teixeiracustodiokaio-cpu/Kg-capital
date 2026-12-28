@@ -26,6 +26,7 @@ blockquote{margin:12px 0;padding:12px;background:var(--card);border-left:3px sol
 <p class="c" id="st" role="status"></p>
 <div id="tela"></div>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 let EQ={};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -71,7 +72,7 @@ function entrada(){
 function predio(){
  const t=Object.keys(EQ).map(calc),soma=k=>t.reduce((s,x)=>s+(x[k]||0),0),falta=t.some(x=>x.valor==null);
  let h=`<div class="sum">${[['Patrimônio',falta?null:soma('valor')],['Custo',soma('custo')],['Não realizado',falta?null:soma('res')],['Proventos',soma('prov')]].map(([n,v])=>`<div><small>${n}</small><b>${brl(v)}</b></div>`).join('')}</div>${falta?'<small>Falta cotação ou o saldo do CDB para calcular o total.</small>':''}
- <button class="btn" id="atualizar">Atualizar</button><h2>Sede</h2>`;
+ <button class="btn" id="atualizar">Atualizar</button><h2>Sede</h2><small>Arraste para os lados para girar, use dois dedos para aproximar e toque para entrar.</small><div id="cena"></div>${andar?'<button class="btn" data-a="0">Voltar ao prédio</button>':''}`;
  h+=ANDARES.map(([n,nome])=>`<button class="andar" data-a="${n}" aria-pressed="${n===andar}"><span>${n?n+'º':'Térreo'} ${nome}</span><span>${n?Object.values(EQ).filter(f=>f[1]===n).length:'CEO'}</span></button>`).join('');
  h+=`<h2 id="sala">${ANDARES.find(x=>x[0]===andar)[1]}</h2>`;
  if(!andar)h+=`<blockquote>Bom dia, diretor. Toque em um andar para visitar a equipe.</blockquote><button class="btn" id="desfazer">Desfazer o último lançamento (de qualquer ativo)</button>
@@ -81,6 +82,7 @@ function predio(){
  <button class="btn" id="contratar">Contratar</button>`;
  else h+=Object.keys(EQ).filter(a=>EQ[a][1]===andar).map(a=>`<button class="mesa" data-f="${a}"><span><b>${EQ[a][0]}</b><br><small>${a}</small></span><span>${brl(calc(a).valor)}</span></button>`).join('')||'<p>Departamento sem funcionários. Cadastre na Presidência, no térreo.</p>';
  $('tela').innerHTML=h;
+ cena3d();
 }
 function ficha(a){
  const c=calc(a),cdb=EQ[a][2]==='MANUAL';
@@ -99,7 +101,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='entrar'){url=$('u').value.trim();senha=$('s').value;
   if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){status('Confira o link');return}
   if(await chamar({acao:'ler'})){try{localStorage.setItem('kgurl',url)}catch(e){}predio()}}
- else if(s.a){andar=+s.a;predio();$('sala').scrollIntoView()}
+ else if(s.a){andar=+s.a;predio();$(andar?'cena':'sala').scrollIntoView()}
  else if(s.f)ficha(s.f);
  else if(b.id==='atualizar'){if(await chamar({acao:'ler'}))predio()}
  else if(b.id==='desfazer'){if(!s.ok){s.ok=1;b.textContent='Toque de novo para confirmar';return}if(await chamar({acao:'desfazer'}))predio()}
@@ -113,5 +115,80 @@ document.addEventListener('click',async e=>{
   if(!(v>0)||(tipo!=='provento'&&!(q>0))){status('Confira a quantidade e o valor');return}
   if(await chamar({acao:'lancar',ativo:a,tipo,quantidade:q,valor:v}))ficha(a)}
 });
+let R,cen,cam,giro=0.5,zoom=1,alvos=[],base=18,alto=3;
+function placa(txt,x,y,z,w){
+ const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');
+ g.fillStyle='#050807';g.fillRect(0,0,512,96);g.strokeStyle='#c9a24b';g.lineWidth=6;g.strokeRect(0,0,512,96);
+ g.fillStyle='#f1e8d6';g.font='40px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,256,50,490);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
+ s.position.set(x,y,z);s.scale.set(w,w*96/512,1);s.renderOrder=2;cen.add(s);return s;
+}
+function peca(geo,cor,x,y,z,dado){
+ const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:cor}));m.position.set(x,y,z);
+ if(dado){m.userData=dado;alvos.push(m)}cen.add(m);return m;
+}
+const cx=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+function desenhar(){
+ const r=base*zoom;cam.position.set(Math.sin(giro)*r,alto+r*(andar?0.65:0.2),Math.cos(giro)*r);cam.lookAt(0,alto,0);R.render(cen,cam);
+}
+function montar(){
+ if(cen)cen.traverse(o=>{if(o.geometry&&!o.isSprite)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});
+ cen=new THREE.Scene();alvos=[];zoom=1;
+ cen.add(new THREE.AmbientLight(0xffffff,0.7));const l=new THREE.DirectionalLight(0xfff0d0,0.7);l.position.set(5,10,8);cen.add(l);
+ if(!andar){
+  giro=0.5;alto=3.6;base=17;
+  peca(cx(14,0.2,12),0x1d2b24,0,-0.7,0);
+  for(const [n,nome] of ANDARES){
+   const y=n*1.2,d={a:n};
+   peca(cx(6,1,4),0x1d4234,0,y,0,d);peca(cx(6.4,0.2,4.4),0xc9a24b,0,y+0.6,0);
+   for(let i=-2;i<=2;i++)peca(cx(0.7,0.65,0.05),0x0a1512,i*1.1,y,2.02,d);
+   for(let i=-1;i<=1;i++)for(const lado of [-3.02,3.02])peca(cx(0.05,0.65,0.8),0x0a1512,lado,y,i*1.2,d);
+   placa((n?n+'º ':'')+nome,0,y,2.3,3.6).userData=d;alvos.push(cen.children[cen.children.length-1]);
+  }
+  placa('KG CAPITAL',0,8.5,0,4);
+ }else{
+  const eq=dados.funcionarios.filter(f=>+f.andar===andar),col=Math.min(3,eq.length||1),lin=Math.max(1,Math.ceil(eq.length/col));
+  const larg=col*3+1,fundo=lin*3+1;giro=0.25;alto=0.5;base=Math.max(larg,fundo)*1.25+3;
+  peca(cx(larg,0.2,fundo),0x7a5737,0,-0.1,0);
+  peca(cx(larg,2.6,0.2),0x132d24,0,1.3,-fundo/2);peca(cx(0.2,2.6,fundo),0x1d4234,-larg/2,1.3,0);
+  eq.forEach((f,i)=>{
+   const x=(i%col-(col-1)/2)*3,z=(Math.floor(i/col)-(lin-1)/2)*3,d={f:f.ativo};
+   peca(cx(1.8,0.12,0.9),0x3b2616,x,0.8,z,d);
+   for(const px of [-0.8,0.8])peca(cx(0.1,0.8,0.8),0x050807,x+px,0.4,z,d);
+   peca(cx(0.7,0.45,0.06),0x050807,x+0.3,1.15,z,d);peca(cx(0.62,0.37,0.02),0xc9a24b,x+0.3,1.15,z-0.05,d);
+   peca(new THREE.CylinderGeometry(0.25,0.35,0.9,12),[0x274b7a,0x6b2f3a,0x333333,0x2f6b4f][i%4],x-0.3,0.95,z-0.75,d);
+   peca(new THREE.SphereGeometry(0.24,16,12),[0xe0ac82,0x9c6b48,0xc98e66][i%3],x-0.3,1.65,z-0.75,d);
+   const p=placa(f.nome+' · '+f.ativo,x,2.3,z-0.5,2.6);p.userData=d;alvos.push(p);
+  });
+  if(!eq.length)placa('Departamento vazio',0,1.5,0,4);
+ }
+}
+function tocar(e){
+ const b=R.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
+ ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);
+ const h=ray.intersectObjects(alvos)[0];if(!h||ocupado)return;const d=h.object.userData;
+ if(d.f)ficha(d.f);else{andar=d.a;predio();$(andar?'cena':'sala').scrollIntoView()}
+}
+function cena3d(){
+ try{
+  if(!R){
+   R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x0c211a);
+   cam=new THREE.PerspectiveCamera(42,1,0.1,200);
+   const el=R.domElement,dedos=new Map();let andou=0,dist=0;
+   el.style.touchAction='pan-y';el.style.display='block';
+   el.onpointerdown=e=>{if(!dedos.size)andou=0;dedos.set(e.pointerId,e);dist=0};
+   el.onpointermove=e=>{
+    const a=dedos.get(e.pointerId);if(!a)return;dedos.set(e.pointerId,e);
+    if(dedos.size===2){const [p,q]=[...dedos.values()],n=Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY);if(dist)zoom=Math.min(1.8,Math.max(0.4,zoom*dist/n));dist=n;andou=99}
+    else{const dx=e.clientX-a.clientX;giro-=dx*0.01;andou+=Math.abs(dx)}
+    desenhar();
+   };
+   el.onpointerup=e=>{const era=dedos.size;dedos.delete(e.pointerId);if(era===1&&andou<8)tocar(e)};
+   el.onpointercancel=e=>dedos.delete(e.pointerId);
+  }
+  const w=$('cena').clientWidth,h=Math.round(w*1.15);R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+  $('cena').appendChild(R.domElement);montar();desenhar();
+ }catch(e){$('cena').textContent='O 3D não abriu neste aparelho. Use a lista abaixo.'}
+}
 entrada();
 </script></body></html>
