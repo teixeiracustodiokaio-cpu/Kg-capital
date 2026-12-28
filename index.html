@@ -27,7 +27,8 @@ blockquote{margin:12px 0;padding:12px;background:var(--card);border-left:3px sol
 <div id="tela"></div>
 </main>
 <script>
-const EQ={MXRF11:['Marcos XRF',5],VYM:['Vitória Yield',2],O:['Otávio Renda',4],CDB:['Cida Bastos',3]};
+let EQ={};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ANDARES=[[6,'Outros investimentos'],[5,'Fundos imobiliários'],[4,'Internacional'],[3,'Renda fixa'],[2,'ETFs'],[1,'Ações'],[0,'Presidência']];
 let url='',senha='',dados=null,andar=0,ocupado=false;
 try{url=localStorage.getItem('kgurl')||''}catch(e){}
@@ -44,8 +45,8 @@ function calc(a){
   else if(m.tipo==='venda'){const c=q?custo/q*m.quantidade:0;real+=m.valor-c;custo-=c;q-=m.quantidade;if(q<1e-6){q=0;custo=0}}
   else prov+=+m.valor;
  }
- const p=cot(a),dol=a==='VYM'||a==='O'?cot('DOLAR'):1;
- const valor=a==='CDB'?(p!=null?p:(q?null:0)):(q?(p&&dol?q*p*dol:null):0);
+ const p=cot(a),dol=EQ[a][2]==='EUA'?cot('DOLAR'):1;
+ const valor=EQ[a][2]==='MANUAL'?(p!=null?p:(q?null:0)):(q?(p&&dol?q*p*dol:null):0);
  return{q,custo,real,prov,valor,res:valor==null?null:valor-custo};
 }
 async function chamar(extra){
@@ -56,7 +57,8 @@ async function chamar(extra){
   const r=await fetch(url,{method:'POST',body:JSON.stringify({senha,...extra})});
   const j=await r.json();
   if(!j.ok)throw new Error(j.erro);
-  dados=j.dados;ok=true;status('Atualizado às '+new Date().toLocaleTimeString('pt-BR'));
+  if(!j.dados.funcionarios)throw new Error('Atualize o código do Apps Script e implante uma nova versão');
+  dados=j.dados;EQ=Object.fromEntries(dados.funcionarios.map(f=>[f.ativo,[esc(f.nome),+f.andar,f.tipo]]));ok=true;status('Atualizado às '+new Date().toLocaleTimeString('pt-BR'));
  }catch(e){status('Erro: '+e.message+(extra.acao==='ler'?'':'. Toque em Atualizar e confira o histórico antes de repetir.'))}
  ocupado=false;
  document.querySelectorAll('.btn').forEach(b=>b.disabled=false);
@@ -70,21 +72,26 @@ function predio(){
  const t=Object.keys(EQ).map(calc),soma=k=>t.reduce((s,x)=>s+(x[k]||0),0),falta=t.some(x=>x.valor==null);
  let h=`<div class="sum">${[['Patrimônio',falta?null:soma('valor')],['Custo',soma('custo')],['Não realizado',falta?null:soma('res')],['Proventos',soma('prov')]].map(([n,v])=>`<div><small>${n}</small><b>${brl(v)}</b></div>`).join('')}</div>${falta?'<small>Falta cotação ou o saldo do CDB para calcular o total.</small>':''}
  <button class="btn" id="atualizar">Atualizar</button><h2>Sede</h2>`;
- h+=ANDARES.map(([n,nome])=>`<button class="andar" data-a="${n}" aria-pressed="${n===andar}"><span>${n?n+'º':'Térreo'} ${nome}</span></button>`).join('');
+ h+=ANDARES.map(([n,nome])=>`<button class="andar" data-a="${n}" aria-pressed="${n===andar}"><span>${n?n+'º':'Térreo'} ${nome}</span><span>${n?Object.values(EQ).filter(f=>f[1]===n).length:'CEO'}</span></button>`).join('');
  h+=`<h2 id="sala">${ANDARES.find(x=>x[0]===andar)[1]}</h2>`;
- if(!andar)h+=`<blockquote>Bom dia, diretor. Toque em um andar para visitar a equipe.</blockquote><button class="btn" id="desfazer">Desfazer o último lançamento (de qualquer ativo)</button>`;
- else h+=Object.keys(EQ).filter(a=>EQ[a][1]===andar).map(a=>`<button class="mesa" data-f="${a}"><span><b>${EQ[a][0]}</b><br><small>${a}</small></span><span>${brl(calc(a).valor)}</span></button>`).join('')||'<p>Departamento ainda sem funcionários.</p>';
+ if(!andar)h+=`<blockquote>Bom dia, diretor. Toque em um andar para visitar a equipe.</blockquote><button class="btn" id="desfazer">Desfazer o último lançamento (de qualquer ativo)</button>
+ <h3>Cadastrar funcionário</h3><label>Nome fictício<input id="fn" maxlength="40"></label><label>Código do ativo (ex.: PETR4, IVVB11, AAPL)<input id="fa" maxlength="20" autocapitalize="characters"></label>
+ <label>Cotação<select id="ft"><option value="B3">Bolsa do Brasil (B3)</option><option value="EUA">Bolsa dos EUA</option><option value="MANUAL">Sem cotação: CDB, Tesouro, outros</option></select></label>
+ <label>Departamento<select id="fd">${ANDARES.filter(x=>x[0]).map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label>
+ <button class="btn" id="contratar">Contratar</button>`;
+ else h+=Object.keys(EQ).filter(a=>EQ[a][1]===andar).map(a=>`<button class="mesa" data-f="${a}"><span><b>${EQ[a][0]}</b><br><small>${a}</small></span><span>${brl(calc(a).valor)}</span></button>`).join('')||'<p>Departamento sem funcionários. Cadastre na Presidência, no térreo.</p>';
  $('tela').innerHTML=h;
 }
 function ficha(a){
- const c=calc(a),cdb=a==='CDB';
+ const c=calc(a),cdb=EQ[a][2]==='MANUAL';
  $('tela').innerHTML=`<button class="btn" data-a="${EQ[a][1]}">Voltar à sede</button><h2>${EQ[a][0]} (${a})</h2>
  <blockquote>Diretor, ${cdb?'':'tenho '+c.q.toLocaleString('pt-BR')+' unidade(s). '}Custo: ${brl(c.custo)}. Valor atual: ${brl(c.valor)}. Não realizado: ${brl(c.res)}. Realizado: ${brl(c.real)}. Proventos: ${brl(c.prov)}.</blockquote>
- ${cdb?'<label>Saldo atual do CDB em R$<input id="sd" inputmode="decimal"></label><button class="btn" id="saldo">Salvar saldo</button>':''}
+ ${cdb?'<label>Saldo atual em R$<input id="sd" inputmode="decimal"></label><button class="btn" id="saldo" data-s="${a}">Salvar saldo</button>':''}
  <h3>Novo lançamento</h3><label>Tipo<select id="tp"><option value="compra">Compra ou aplicação</option><option value="venda">Venda ou resgate</option><option value="provento">Provento</option></select></label>
  ${cdb?'':'<label>Quantidade (deixe vazio em provento)<input id="q" inputmode="decimal"></label>'}
  <label>Valor total em R$<input id="v" inputmode="decimal"></label><button class="btn" data-l="${a}">Registrar</button>
- <h3>Histórico</h3>${dados.lancamentos.filter(m=>m.ativo===a).reverse().map(m=>`<p>${new Date(m.data).toLocaleDateString('pt-BR')}: ${['compra','venda','provento'].includes(m.tipo)?m.tipo:'?'}, ${brl(Number(m.valor))}</p>`).join('')||'<p>Nenhum lançamento.</p>'}`;
+ <h3>Histórico</h3>${dados.lancamentos.filter(m=>m.ativo===a).reverse().map(m=>`<p>${new Date(m.data).toLocaleDateString('pt-BR')}: ${['compra','venda','provento'].includes(m.tipo)?m.tipo:'?'}, ${brl(Number(m.valor))}</p>`).join('')||'<p>Nenhum lançamento.</p>'}
+ <button class="btn" id="excluir" data-x="${a}">Demitir funcionário</button>`;
  scrollTo(0,0);
 }
 document.addEventListener('click',async e=>{
@@ -96,9 +103,13 @@ document.addEventListener('click',async e=>{
  else if(s.f)ficha(s.f);
  else if(b.id==='atualizar'){if(await chamar({acao:'ler'}))predio()}
  else if(b.id==='desfazer'){if(!s.ok){s.ok=1;b.textContent='Toque de novo para confirmar';return}if(await chamar({acao:'desfazer'}))predio()}
- else if(b.id==='saldo'){const v=num('sd');if(!(v>=0)){status('Informe o saldo');return}if(await chamar({acao:'saldoCDB',valor:v}))ficha('CDB')}
+ else if(b.id==='saldo'){const v=num('sd');if(!(v>=0)){status('Informe o saldo');return}if(await chamar({acao:'saldo',ativo:s.s,valor:v}))ficha(s.s)}
+ else if(b.id==='excluir'){if(!s.ok){s.ok=1;b.textContent='Toque de novo para confirmar';return}if(await chamar({acao:'excluir',ativo:s.x})){andar=0;predio()}}
+ else if(b.id==='contratar'){const nome=$('fn').value.trim(),ativo=$('fa').value.trim().toUpperCase(),tipo=$('ft').value,n=+$('fd').value;
+  if(!nome||!ativo){status('Preencha nome e código');return}
+  if(await chamar({acao:'contratar',nome,ativo,tipo,andar:n})){andar=n;predio();$('sala').scrollIntoView()}}
  else if(s.l){const a=s.l,tipo=$('tp').value,v=num('v');
-  let q=a==='CDB'?(tipo==='venda'?Math.min(v,calc(a).q):v):num('q');
+  let q=EQ[a][2]==='MANUAL'?(tipo==='venda'?Math.min(v,calc(a).q):v):num('q');
   if(!(v>0)||(tipo!=='provento'&&!(q>0))){status('Confira a quantidade e o valor');return}
   if(await chamar({acao:'lancar',ativo:a,tipo,quantidade:q,valor:v}))ficha(a)}
 });
