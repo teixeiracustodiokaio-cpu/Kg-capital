@@ -25,11 +25,16 @@ input,select{width:100%;padding:10px;font:inherit;background:var(--black);color:
 .btn:disabled{opacity:.5}
 blockquote{margin:12px 0;padding:12px;background:var(--card);border-left:3px solid var(--gold)}
 .oculto .v{font-size:0}.oculto .v::after{content:'••••';font-size:1rem}.oculto .v .v{display:none}
+#nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--black);border-top:1px solid var(--gold);padding-bottom:env(safe-area-inset-bottom,0px);z-index:9}
+#nav[hidden]{display:none}#nav button{flex:1;padding:16px 4px;background:none;border:0;color:var(--dim);font:600 .95rem system-ui;cursor:pointer}
+#nav button[aria-current=page]{color:var(--gold);box-shadow:inset 0 3px var(--gold)}
+main{padding-bottom:90px}.btn,input,select{border-radius:12px}.mesa,blockquote{border-radius:12px}
 </style></head><body><main>
 <h1>KG CAPITAL</h1><p class="c">Sua riqueza. Nossa gestão.</p>
 <p class="c" id="st" role="status"></p>
 <button class="btn" id="olho" style="background:transparent;color:var(--gold);border:1px solid var(--gold)"></button>
 <div id="tela"></div>
+<nav id="nav" hidden><button data-nav="sede">Sede</button><button data-nav="pc">Computador</button><button data-nav="func">Funcionários</button></nav>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -72,10 +77,23 @@ async function chamar(extra){
  document.querySelectorAll('.btn').forEach(b=>b.disabled=false);
  return ok;
 }
+function fachada(){
+ let j='';for(let a=0;a<6;a++)for(let i=0;i<5;i++)j+=`<rect x="${112+i*20}" y="${34+a*18}" width="14" height="12" fill="${(a*3+i)%4?'#2c3a4f':'#e8c86a'}"/>`;
+ return `<svg viewBox="0 0 320 190" width="100%" role="img" aria-label="Fachada da sede KG CAPITAL"><rect x="30" y="96" width="50" height="74" fill="#1c1c20"/><rect x="240" y="80" width="54" height="90" fill="#1c1c20"/><rect x="104" y="24" width="112" height="146" fill="#0b0b0c" stroke="#c9a24b" stroke-width="2"/><rect x="96" y="14" width="128" height="10" fill="#c9a24b"/>${j}<rect x="146" y="146" width="28" height="24" fill="#6d5a2e"/><rect x="134" y="140" width="52" height="5" fill="#c9a24b"/><rect x="0" y="170" width="320" height="3" fill="#c9a24b"/><rect x="0" y="173" width="320" height="17" fill="#17171a"/></svg>`;
+}
 function entrada(){
- $('tela').innerHTML=`<label>Link do Apps Script (termina em /exec)<input id="u" type="url"></label><label>Senha<input id="s" type="password" autocomplete="current-password"></label><button class="btn" id="entrar">Entrar</button>`;
+ $('tela').innerHTML=`<div style="background:linear-gradient(#1b2233,var(--card));border:1px solid var(--gold);border-radius:18px;padding:16px">${fachada()}<details ${url?'':'open'} style="margin-top:12px"><summary style="color:var(--gold);cursor:pointer">Link de acesso</summary><label>Link do Apps Script (termina em /exec)<input id="u" type="url"></label></details><label>Senha da diretoria<input id="s" type="password" autocomplete="current-password"></label><button class="btn" id="entrar">Entrar na sede</button></div>`;
  $('u').value=url;
 }
+function funcionarios(){
+ $('tela').innerHTML='<h2>Funcionários</h2>'+ANDARES.filter(x=>x[0]).reverse().map(([n,nome])=>{const l=Object.keys(EQ).filter(a=>EQ[a][1]===n);return l.length?`<h3>${n}º ${nome}</h3>`+l.map(a=>`<button class="mesa" data-f="${a}"><span><b>${EQ[a][0]}</b><br><small>${a}</small></span><span>${brl(calc(a).valor)}</span></button>`).join(''):''}).join('');
+ scrollTo(0,0);
+}
+function marcar(x){document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===x?'page':'false'))}
+$('nav').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||ocupado||!dados)return;const n=b.dataset.nav;marcar(n);
+ if(n==='sede'){dentro=false;andar=0;predio();scrollTo(0,0)}else if(n==='pc'){computador()}else funcionarios();
+});
 function grafico(lista=dados.historico,titulo='Evolução do patrimônio',rotulo='Patrimônio'){
  const h=(lista||[]).slice(-365);
  if(!h.length)return `<h2>${titulo}</h2><p>Ainda sem registros.</p>`;
@@ -197,7 +215,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||ocupado)return;const s=b.dataset;
  if(b.id==='entrar'){url=$('u').value.trim();senha=$('s').value;
   if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){status('Confira o link');return}
-  if(await chamar({acao:'ler'})){try{localStorage.setItem('kgurl',url)}catch(e){}predio()}}
+  if(await chamar({acao:'ler'})){try{localStorage.setItem('kgurl',url)}catch(e){}predio();$('nav').hidden=false;marcar('sede')}}
  else if(s.a){andar=+s.a;dentro=true;predio();$('cena').scrollIntoView()}
  else if(s.f)ficha(s.f);
  else if(s.r)relatorio(+s.r);
