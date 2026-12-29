@@ -79,10 +79,14 @@ function grafico(){
  const dia=s=>s.split('-').reverse().join('/'),ult=h[h.length-1];
  return `<h2>Evolução do patrimônio</h2><small>Máximo ${brl(max)}</small><svg viewBox="0 0 320 160" width="100%" role="img" aria-label="Gráfico de patrimônio e custo" style="background:var(--black)">${linha('custo','#9a9aa2')}${linha('patrimonio','#c9a24b')}</svg><small>Mínimo ${brl(min)}<br>${dia(h[0].data)} a ${dia(ult.data)} · <span style="color:var(--gold)">Patrimônio</span> · Custo (cinza)</small>`;
 }
+function computador(){
+ $('tela').innerHTML=`<button class="btn" data-a="0">Voltar à minha sala</button><div style="margin-top:14px;border:10px solid #050505;border-radius:12px;outline:2px solid var(--gold);background:var(--card);padding:10px">${grafico()}</div><div style="width:70px;height:26px;background:#050505;margin:2px auto 0"></div><div style="width:160px;height:8px;background:var(--gold);margin:auto"></div>`;
+ scrollTo(0,0);
+}
 function predio(){
  const t=Object.keys(EQ).map(calc),soma=k=>t.reduce((s,x)=>s+(x[k]||0),0),falta=t.some(x=>x.valor==null);
  let h=`<div class="sum">${[['Patrimônio',falta?null:soma('valor')],['Custo',soma('custo')],['Lucro/perda em aberto',falta?null:soma('res')],['Lucro/perda com vendas',soma('real')],['Proventos',soma('prov')]].map(([n,v])=>`<div><small>${n}</small><b>${n.startsWith('Lucro')?lp(v):brl(v)}</b></div>`).join('')}</div>${falta?'<small>Falta cotação ou o saldo do CDB para calcular o total.</small>':''}
- <button class="btn" id="atualizar">Atualizar</button>${grafico()}<h2>Sede</h2><small>Arraste para os lados para girar, use dois dedos para aproximar e toque para entrar.</small><div id="cena"></div>${dentro?'<button class="btn" id="fora">Voltar ao prédio</button>':''}${dentro&&andar?`<button class="btn" data-r="${andar}">Relatório do chefe</button>`:''}`;
+ <button class="btn" id="atualizar">Atualizar</button><h2>Sede</h2><small>Arraste para os lados para girar, use dois dedos para aproximar e toque para entrar.</small><div id="cena"></div>${dentro?'<button class="btn" id="fora">Voltar ao prédio</button>':''}${dentro&&andar?`<button class="btn" data-r="${andar}">Relatório do chefe</button>`:''}${dentro&&!andar?'<button class="btn" data-pc="1">Abrir meu computador</button>':''}`;
  h+=ANDARES.map(([n,nome])=>`<button class="andar" data-a="${n}" aria-pressed="${n===andar}"><span>${n?n+'º':'Térreo'} ${nome}</span><span>${n?Object.values(EQ).filter(f=>f[1]===n).length:'CEO'}</span></button>`).join('');
  h+=`<h2 id="sala">${ANDARES.find(x=>x[0]===andar)[1]}</h2>`;
  if(!andar)h+=`<blockquote>Bom dia, diretor. Toque em um andar para visitar a equipe.</blockquote><button class="btn" id="desfazer">Desfazer o último lançamento (de qualquer ativo)</button>
@@ -114,6 +118,7 @@ document.addEventListener('click',async e=>{
  else if(s.a){andar=+s.a;dentro=true;predio();$('cena').scrollIntoView()}
  else if(s.f)ficha(s.f);
  else if(s.r)relatorio(+s.r);
+ else if(s.pc)computador();
  else if(b.id==='fora'){dentro=false;andar=0;predio();$('cena').scrollIntoView()}
  else if(b.id==='atualizar'){if(await chamar({acao:'ler'}))predio()}
  else if(b.id==='desfazer'){if(!s.ok){s.ok=1;b.textContent='Toque de novo para confirmar';return}if(await chamar({acao:'desfazer'}))predio()}
@@ -169,10 +174,10 @@ function salaCeo(){
  for(const x of [-2.6,2.6]){peca(cx(1.9,2.1,0.05),OURO,x,1.7,-3.38);peca(cx(1.75,1.95,0.05),0x2c3a4f,x,1.7,-3.34)}
  placa('KG CAPITAL',0,2.9,-3.2,2.8);
  for(let i=0;i<3;i++){peca(cx(0.4,0.08,2),OURO,-3.75,0.8+i*0.7,0);for(let j=0;j<5;j++)peca(cx(0.25,0.45,0.18),[CLARO,PRETO,OURO][(i+j)%3],-3.75,1.07+i*0.7,-0.7+j*0.3)}
- mesa(0,-0.9,3);pessoa(0,-0.9,0x17171a,0xd9a47c,0x2a1b12,OURO);
+ const pc={pc:1};mesa(0,-0.9,3,pc);pessoa(0,-0.9,0x17171a,0xd9a47c,0x2a1b12,OURO,pc);
  for(const x of [-1,1]){peca(cx(0.7,0.12,0.7),PRETO,x,0.45,1.4);peca(cx(0.7,0.7,0.1),PRETO,x,0.8,1.75)}
  peca(cil(0.25,0.18,0.5),OURO,3.3,0.25,-2.8);peca(bola(0.5),0x2f4a36,3.3,0.95,-2.8);
- placa('CEO · Você',0,2.35,-0.9,2);
+ const s=placa('CEO · Você: abrir computador',0,2.45,-0.9,3.4);s.userData=pc;alvos.push(s);
  for(const z of [-2.3,2.3])janela(-3.87,1.9,z,1.6,true);
  bebedouro(3.3,0.8);entorno(-0.2,8,7);
 }
@@ -302,7 +307,7 @@ function tocar(e){
  const b=R.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
  ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);
  const h=ray.intersectObjects(alvos)[0];if(!h||ocupado)return;const d=h.object.userData;
- if(d.f)ficha(d.f);else if(d.r)relatorio(d.r);else{andar=d.a;dentro=true;predio();$('cena').scrollIntoView()}
+ if(d.f)ficha(d.f);else if(d.r)relatorio(d.r);else if(d.pc)computador();else{andar=d.a;dentro=true;predio();$('cena').scrollIntoView()}
 }
 function cena3d(){
  try{
