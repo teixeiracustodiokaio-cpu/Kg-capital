@@ -24,9 +24,11 @@ input,select{width:100%;padding:10px;font:inherit;background:var(--black);color:
 .btn{width:100%;margin-top:12px;padding:12px;border:0;background:var(--gold);color:var(--black);font:600 1rem system-ui;cursor:pointer}
 .btn:disabled{opacity:.5}
 blockquote{margin:12px 0;padding:12px;background:var(--card);border-left:3px solid var(--gold)}
+.oculto .v{font-size:0}.oculto .v::after{content:'••••';font-size:1rem}.oculto .v .v{display:none}
 </style></head><body><main>
 <h1>KG CAPITAL</h1><p class="c">Sua riqueza. Nossa gestão.</p>
 <p class="c" id="st" role="status"></p>
+<button class="btn" id="olho" style="background:transparent;color:var(--gold);border:1px solid var(--gold)"></button>
 <div id="tela"></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -37,9 +39,10 @@ const ANDARES=[[6,'Outros investimentos'],[5,'Fundos imobiliários'],[4,'Interna
 let url='',senha='',dados=null,andar=0,dentro=false,ocupado=false;
 try{url=localStorage.getItem('kgurl')||''}catch(e){}
 const $=id=>document.getElementById(id);
-const brl=n=>n==null?'—':n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const sig=x=>`<span class="v">${x}</span>`;
+const brl=n=>n==null?'—':sig(n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
 const num=id=>{let s=$(id).value.trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return s===''?NaN:Number(s)};
-const lp=n=>`<span style="color:${n>0.004?'#4ccb7a':n<-0.004?'#ff6b6b':'inherit'}">${n>0.004?'+':''}${brl(n)}</span>`;
+const lp=n=>sig(`<span style="color:${n>0.004?'#4ccb7a':n<-0.004?'#ff6b6b':'inherit'}">${n>0.004?'+':''}${brl(n)}</span>`);
 const status=t=>$('st').textContent=t;
 const cot=a=>{const c=dados.cotacoes.find(x=>x.ativo===a);return c?c.preco:null};
 function calc(a){
@@ -153,7 +156,7 @@ function computador(){
 function cartao(a){
  const c=calc(a),todos=Object.keys(EQ).map(x=>calc(x).valor),total=todos.some(v=>v==null)?null:todos.reduce((s,v)=>s+v,0);
  const pct=(n,d)=>n==null||!d?'—':(n/d*100).toFixed(2).replace('.',',')+'%',manual=EQ[a][2]==='MANUAL',max=Math.max(c.custo,c.valor||0)||1;
- const linhas=(manual?[]:[['Quantidade',c.q.toLocaleString('pt-BR')],['Preço médio',brl(c.q?c.custo/c.q:null)],['Preço atual',brl(c.q&&c.valor!=null?c.valor/c.q:null)]])
+ const linhas=(manual?[]:[['Quantidade',sig(c.q.toLocaleString('pt-BR'))],['Preço médio',brl(c.q?c.custo/c.q:null)],['Preço atual',brl(c.q&&c.valor!=null?c.valor/c.q:null)]])
   .concat([['Custo',brl(c.custo)],['Valor atual',brl(c.valor)],['Lucro/perda em aberto',lp(c.res)],['Rentabilidade em aberto',pct(c.res,c.custo)],['Lucro/perda com vendas',lp(c.real)],['Proventos',brl(c.prov)],['Proventos sobre o custo',pct(c.prov,c.custo)],['Peso na carteira',pct(c.valor,total)]]);
  const barra=(n,v,cor)=>`<small>${n}: ${brl(v)}</small><div style="height:14px;width:${(v||0)/max*100}%;background:${cor}"></div>`;
  return `<div style="background:var(--card);border-left:3px solid var(--gold);padding:8px 12px">${linhas.map(([n,v])=>`<div style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--dim)">${n}</span><b>${v}</b></div>`).join('')}</div>
@@ -186,7 +189,7 @@ function ficha(a){
  <h3>Novo lançamento</h3><label>Tipo<select id="tp"><option value="compra">Compra ou aplicação</option><option value="venda">Venda ou resgate</option><option value="provento">Provento</option></select></label>
  ${cdb?'':'<label>Quantidade (deixe vazio em provento)<input id="q" inputmode="decimal"></label>'}
  <label>Valor total em R$<input id="v" inputmode="decimal"></label><label>Data da operação<input id="dt" type="date" value="${isoDia(Date.now())}" max="${isoDia(Date.now())}"></label><button class="btn" data-l="${a}">Registrar</button>
- <h3>Histórico</h3>${dados.lancamentos.map((m,k)=>[m,k]).filter(([m])=>m.ativo===a).reverse().map(([m,k])=>`<div style="border-bottom:1px solid var(--wood);padding:8px 0">${new Date(m.data).toLocaleDateString('pt-BR')}: ${['compra','venda','provento'].includes(m.tipo)?m.tipo:'?'}${a&&EQ[a][2]!=='MANUAL'&&m.tipo!=='provento'?' de '+Number(m.quantidade).toLocaleString('pt-BR'):''}, ${brl(Number(m.valor))}<div style="display:flex;gap:8px"><button class="btn" data-e="${k}">Editar</button><button class="btn" data-d="${k}" style="background:var(--black);color:var(--gold)">Apagar</button></div></div>`).join('')||'<p>Nenhum lançamento.</p>'}
+ <h3>Histórico</h3>${dados.lancamentos.map((m,k)=>[m,k]).filter(([m])=>m.ativo===a).reverse().map(([m,k])=>`<div style="border-bottom:1px solid var(--wood);padding:8px 0">${new Date(m.data).toLocaleDateString('pt-BR')}: ${['compra','venda','provento'].includes(m.tipo)?m.tipo:'?'}${a&&EQ[a][2]!=='MANUAL'&&m.tipo!=='provento'?' de '+sig(Number(m.quantidade).toLocaleString('pt-BR')):''}, ${brl(Number(m.valor))}<div style="display:flex;gap:8px"><button class="btn" data-e="${k}">Editar</button><button class="btn" data-d="${k}" style="background:var(--black);color:var(--gold)">Apagar</button></div></div>`).join('')||'<p>Nenhum lançamento.</p>'}
  <button class="btn" id="excluir" data-x="${a}">Demitir funcionário</button>`;
  scrollTo(0,0);
 }
@@ -396,7 +399,7 @@ function relatorio(n){
  const soma=k=>t.some(x=>x[k]==null)?null:t.reduce((s,x)=>s+x[k],0);
  $('tela').innerHTML=`<button class="btn" data-a="${n}">Voltar ao andar</button><h2>Relatório de ${CHEFES[n]}</h2><small>${ANDARES.find(x=>x[0]===n)[1]}</small>
  <blockquote>Diretor, minha equipe tem ${eq.length} funcionário(s).<br>Valor atual: ${brl(soma('valor'))}<br>Custo: ${brl(soma('custo'))}<br>Lucro/perda em aberto: ${lp(soma('res'))}<br>Lucro/perda com vendas: ${lp(soma('real'))}<br>Proventos: ${brl(soma('prov'))}</blockquote>
- ${eq.map((f,i)=>{const c=t[i];return`<button class="mesa" data-f="${f.ativo}"><span><b>${EQ[f.ativo][0]}</b> (${f.ativo})<br><small>${f.tipo==='MANUAL'?'':c.q.toLocaleString('pt-BR')+' unid. · '}Custo ${brl(c.custo)}<br>Valor ${brl(c.valor)} · Em aberto ${lp(c.res)}${c.res!=null&&c.custo?' ('+(c.res/c.custo*100).toFixed(1).replace('.',',')+'%)':''}<br>Proventos ${brl(c.prov)}</small></span></button>`}).join('')}`;
+ ${eq.map((f,i)=>{const c=t[i];return`<button class="mesa" data-f="${f.ativo}"><span><b>${EQ[f.ativo][0]}</b> (${f.ativo})<br><small>${f.tipo==='MANUAL'?'':sig(c.q.toLocaleString('pt-BR'))+' unid. · '}Custo ${brl(c.custo)}<br>Valor ${brl(c.valor)} · Em aberto ${lp(c.res)}${c.res!=null&&c.custo?' ('+(c.res/c.custo*100).toFixed(1).replace('.',',')+'%)':''}<br>Proventos ${brl(c.prov)}</small></span></button>`}).join('')}`;
  scrollTo(0,0);
 }
 function tocar(e){
@@ -426,5 +429,12 @@ function cena3d(){
   $('cena').appendChild(R.domElement);montar();desenhar();
  }catch(e){$('cena').textContent='O 3D não abriu neste aparelho. Use a lista abaixo.'}
 }
+function olho(oculto){
+ document.body.classList.toggle('oculto',oculto);$('olho').textContent=oculto?'Mostrar valores':'Ocultar valores';
+ try{localStorage.setItem('kgoculto',oculto?'1':'')}catch(e){}
+}
+$('olho').addEventListener('click',()=>olho(!document.body.classList.contains('oculto')));
+let inicio=false;try{inicio=!!localStorage.getItem('kgoculto')}catch(e){}
+olho(inicio);
 entrada();
 </script></body></html>
