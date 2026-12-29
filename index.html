@@ -166,7 +166,7 @@ function predio(){
  <button class="btn" id="atualizar">Atualizar</button><h2>Sede</h2><small>Arraste para os lados para girar, use dois dedos para aproximar e toque para entrar.</small><div id="cena"></div>${dentro?'<button class="btn" id="fora">Voltar ao prédio</button>':''}${dentro&&andar?`<button class="btn" data-r="${andar}">Relatório do chefe</button>`:''}${dentro&&!andar?'<button class="btn" data-pc="1">Abrir meu computador</button>':''}`;
  h+=ANDARES.map(([n,nome])=>`<button class="andar" data-a="${n}" aria-pressed="${n===andar}"><span>${n?n+'º':'Térreo'} ${nome}</span><span>${n?Object.values(EQ).filter(f=>f[1]===n).length:'CEO'}</span></button>`).join('');
  h+=`<h2 id="sala">${ANDARES.find(x=>x[0]===andar)[1]}</h2>`;
- if(!andar)h+=`<blockquote>Bom dia, diretor. Toque em um andar para visitar a equipe.</blockquote><button class="btn" id="desfazer">Desfazer o último lançamento (de qualquer ativo)</button>
+ if(!andar)h+=`<blockquote>Bom dia, diretor. Toque em um andar para visitar a equipe.</blockquote>
  <h3>Cadastrar funcionário</h3><label>Nome fictício<input id="fn" maxlength="40"></label><label>Código do ativo (ex.: PETR4, IVVB11, AAPL)<input id="fa" maxlength="20" autocapitalize="characters"></label>
  <label>Cotação<select id="ft"><option value="B3">Bolsa do Brasil (B3)</option><option value="EUA">Bolsa dos EUA</option><option value="MANUAL">Sem cotação: CDB, Tesouro, outros</option></select></label>
  <label>Departamento<select id="fd">${ANDARES.filter(x=>x[0]).map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label>
@@ -175,15 +175,18 @@ function predio(){
  $('tela').innerHTML=h;
  cena3d();
 }
+let editando=null;
+const isoDia=d=>new Date(d).toLocaleDateString('sv');
 function ficha(a){
+ editando=null;
  const c=calc(a),cdb=EQ[a][2]==='MANUAL';
  $('tela').innerHTML=`<button class="btn" data-a="${EQ[a][1]}">Voltar à sede</button><h2>${EQ[a][0]} (${a})</h2>
  ${cartao(a)}
  ${cdb?'<label>Saldo atual em R$<input id="sd" inputmode="decimal"></label><button class="btn" id="saldo" data-s="${a}">Salvar saldo</button>':''}
  <h3>Novo lançamento</h3><label>Tipo<select id="tp"><option value="compra">Compra ou aplicação</option><option value="venda">Venda ou resgate</option><option value="provento">Provento</option></select></label>
  ${cdb?'':'<label>Quantidade (deixe vazio em provento)<input id="q" inputmode="decimal"></label>'}
- <label>Valor total em R$<input id="v" inputmode="decimal"></label><button class="btn" data-l="${a}">Registrar</button>
- <h3>Histórico</h3>${dados.lancamentos.filter(m=>m.ativo===a).reverse().map(m=>`<p>${new Date(m.data).toLocaleDateString('pt-BR')}: ${['compra','venda','provento'].includes(m.tipo)?m.tipo:'?'}, ${brl(Number(m.valor))}</p>`).join('')||'<p>Nenhum lançamento.</p>'}
+ <label>Valor total em R$<input id="v" inputmode="decimal"></label><label>Data da operação<input id="dt" type="date" value="${isoDia(Date.now())}" max="${isoDia(Date.now())}"></label><button class="btn" data-l="${a}">Registrar</button>
+ <h3>Histórico</h3>${dados.lancamentos.map((m,k)=>[m,k]).filter(([m])=>m.ativo===a).reverse().map(([m,k])=>`<div style="border-bottom:1px solid var(--wood);padding:8px 0">${new Date(m.data).toLocaleDateString('pt-BR')}: ${['compra','venda','provento'].includes(m.tipo)?m.tipo:'?'}${a&&EQ[a][2]!=='MANUAL'&&m.tipo!=='provento'?' de '+Number(m.quantidade).toLocaleString('pt-BR'):''}, ${brl(Number(m.valor))}<div style="display:flex;gap:8px"><button class="btn" data-e="${k}">Editar</button><button class="btn" data-d="${k}" style="background:var(--black);color:var(--gold)">Apagar</button></div></div>`).join('')||'<p>Nenhum lançamento.</p>'}
  <button class="btn" id="excluir" data-x="${a}">Demitir funcionário</button>`;
  scrollTo(0,0);
 }
@@ -206,9 +209,11 @@ document.addEventListener('click',async e=>{
   if(!nome||!ativo){status('Preencha nome e código');return}
   if(await chamar({acao:'contratar',nome,ativo,tipo,andar:n})){andar=n;predio();$('sala').scrollIntoView()}}
  else if(s.l){const a=s.l,tipo=$('tp').value,v=num('v');
-  let q=EQ[a][2]==='MANUAL'?(tipo==='venda'?Math.min(v,calc(a).q):v):num('q');
+  let q=EQ[a][2]==='MANUAL'?(tipo==='venda'?Math.min(v,calc(a).q+(editando?(editando.tipo==='venda'?1:editando.tipo==='compra'?-1:0)*editando.quantidade:0)):v):num('q');
   if(!(v>0)||(tipo!=='provento'&&!(q>0))){status('Confira a quantidade e o valor');return}
-  if(await chamar({acao:'lancar',ativo:a,tipo,quantidade:q,valor:v}))ficha(a)}
+  if(await chamar({acao:editando?'editar':'lancar',ativo:a,tipo,quantidade:q,valor:v,data:$('dt').value,original:editando}))ficha(a)}
+ else if(s.e){editando=dados.lancamentos[s.e];$('tp').value=editando.tipo;if($('q'))$('q').value=String(editando.quantidade||'').replace('.',',');$('v').value=String(editando.valor).replace('.',',');$('dt').value=isoDia(editando.data);const bt=document.querySelector('[data-l]');bt.textContent='Salvar alteração';bt.scrollIntoView({block:'center'});status('Editando um lançamento. Para cancelar, volte à sede.')}
+ else if(s.d){if(!s.ok){s.ok=1;b.textContent='Confirmar';return}const m=dados.lancamentos[s.d];if(await chamar({acao:'apagar',original:m}))ficha(m.ativo)}
 });
 let R,cen,cam,giro=0.5,zoom=1,alvos=[],base=18,alto=3;
 function placa(txt,x,y,z,w){
