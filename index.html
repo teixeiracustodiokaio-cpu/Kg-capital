@@ -79,8 +79,55 @@ function grafico(lista=dados.historico,titulo='Evolução do patrimônio',rotulo
  const dia=s=>s.split('-').reverse().join('/'),ult=h[h.length-1];
  return `<h2>${titulo}</h2><small>Máximo ${brl(max)}</small><svg viewBox="0 0 320 160" width="100%" role="img" aria-label="Gráfico de valor e custo" style="background:var(--black)">${linha('custo','#9a9aa2')}${linha('patrimonio','#c9a24b')}</svg><small>Mínimo ${brl(min)}<br>${dia(h[0].data)} a ${dia(ult.data)} · <span style="color:var(--gold)">${rotulo}</span> · Custo (cinza)</small>`;
 }
+let painel='boletim',mesSel='';
+const diaDe=d=>new Date(d).toLocaleDateString('sv');
+const br=s=>s.split('-').reverse().join('/');
+function movimentos(){
+ const pos={};
+ return dados.lancamentos.map(m=>{
+  const p=pos[m.ativo]||(pos[m.ativo]={q:0,c:0});let ganho=0;
+  if(m.tipo==='compra'){p.q+=+m.quantidade;p.c+=+m.valor}
+  else if(m.tipo==='venda'){const c=p.q?p.c/p.q*m.quantidade:0;ganho=m.valor-c;p.c-=c;p.q-=m.quantidade;if(p.q<1e-6){p.q=0;p.c=0}}
+  return{...m,dia:diaDe(m.data),ganho};
+ });
+}
+const linha=(n,v)=>`<div style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--dim)">${n}</span><b>${v}</b></div>`;
+function periodo(ini,fim,desde,ate){
+ const mv=movimentos().filter(m=>m.dia>desde&&m.dia<=ate),soma=(t,k='valor')=>mv.filter(m=>m.tipo===t).reduce((s,m)=>s+ +m[k],0);
+ const merc=ini&&fim?(fim.patrimonio-fim.custo)-(ini.patrimonio-ini.custo)+soma('venda','ganho'):null;
+ return linha('Resultado no período (sem aportes)',merc==null?'—':lp(merc))+linha('Compras',brl(soma('compra')))+linha('Vendas',brl(soma('venda')))+linha('Lucro/perda com vendas',lp(soma('venda','ganho')))+linha('Proventos',brl(soma('provento')));
+}
+function destaques(atual,antes){
+ const l=atual.map(x=>{const a=antes.find(y=>y.ativo===x.ativo);return a?{ativo:x.ativo,v:(x.patrimonio-x.custo)-(a.patrimonio-a.custo)}:null}).filter(x=>x&&EQ[x.ativo]&&Math.abs(x.v)>0.004).sort((a,b)=>b.v-a.v);
+ if(!l.length)return '<p>Sem variações para comparar.</p>';
+ const bloco=(t,x)=>x.length?`<h3>${t}</h3>`+x.map(y=>linha(`${EQ[y.ativo][0]} (${y.ativo})`,lp(y.v))).join(''):'';
+ return bloco('Maiores altas',l.filter(x=>x.v>0).slice(0,3))+bloco('Maiores quedas',l.filter(x=>x.v<0).reverse().slice(0,3));
+}
+function relatorios(){
+ const h=dados.historico||[],ha=dados.historicoAtivos||[],hoje=diaDe(Date.now());
+ if(painel==='evolucao')return grafico();
+ if(painel==='boletim'){
+  const ant=h.filter(x=>x.data<hoje).pop(),t=Object.keys(EQ).map(a=>({ativo:a,...calc(a)})),falta=t.filter(x=>x.valor==null).map(x=>x.ativo);
+  const agora=falta.length?null:{patrimonio:t.reduce((s,x)=>s+x.valor,0),custo:t.reduce((s,x)=>s+x.custo,0)};
+  let r=`<h2>Boletim de ${br(hoje)}</h2>`+linha('Patrimônio agora',brl(agora&&agora.patrimonio));
+  if(falta.length)r+=`<p>Sem valor: ${falta.join(', ')}</p>`;
+  if(!ant)return r+'<p>A comparação começa quando houver o registro de um dia anterior.</p>';
+  return r+`<small>Comparado com ${br(ant.data)}</small>`+periodo(ant,agora,ant.data,hoje)+destaques(t.filter(x=>x.valor!=null).map(x=>({ativo:x.ativo,patrimonio:x.valor,custo:x.custo})),ha.filter(x=>x.data===ant.data));
+ }
+ if(painel==='fechamento'){
+  const f=h[h.length-1],a=h[h.length-2];
+  if(!f)return '<p>Ainda não há fechamento registrado.</p>';
+  return `<h2>Fechamento de ${br(f.data)}</h2>`+linha('Patrimônio',brl(f.patrimonio))+linha('Custo',brl(f.custo))+(a?`<small>Comparado com ${br(a.data)}</small>`+periodo(a,f,a.data,f.data)+destaques(ha.filter(x=>x.data===f.data),ha.filter(x=>x.data===a.data)):'<p>A comparação começa no segundo registro.</p>');
+ }
+ const meses=[...new Set([...h.map(x=>x.data),...movimentos().map(x=>x.dia),hoje].map(x=>x.slice(0,7)))].sort().reverse();
+ const m=meses.includes(mesSel)?mesSel:meses[0],doMes=h.filter(x=>x.data.startsWith(m)),antes=h.filter(x=>x.data<m).pop(),ini=antes||doMes[0],fim=doMes[doMes.length-1];
+ return `<h2>Balanço mensal</h2><label>Mês<select id="mes">${meses.map(x=>`<option value="${x}"${x===m?' selected':''}>${br(x)}</option>`).join('')}</select></label>`+
+  (fim?linha('Patrimônio final',brl(fim.patrimonio))+linha('Custo final',brl(fim.custo))+`<small>De ${br(ini.data)} a ${br(fim.data)}${antes?'':' (mês parcial)'}</small>`:'<p>Sem registro de patrimônio neste mês.</p>')+
+  periodo(fim?ini:null,fim,antes?antes.data:m,fim?fim.data:m+'-31');
+}
+document.addEventListener('change',e=>{if(e.target.id==='mes'){mesSel=e.target.value;computador()}});
 function computador(){
- $('tela').innerHTML=`<button class="btn" data-a="0">Voltar à minha sala</button><div style="margin-top:14px;border:10px solid #050505;border-radius:12px;outline:2px solid var(--gold);background:var(--card);padding:10px">${grafico()}</div><div style="width:70px;height:26px;background:#050505;margin:2px auto 0"></div><div style="width:160px;height:8px;background:var(--gold);margin:auto"></div>`;
+ $('tela').innerHTML=`<button class="btn" data-a="0">Voltar à minha sala</button><div style="margin-top:14px;border:10px solid #050505;border-radius:12px;outline:2px solid var(--gold);background:var(--card);padding:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">${[['boletim','Boletim'],['fechamento','Fechamento'],['balanco','Balanço'],['evolucao','Evolução']].map(([k,n])=>`<button class="btn" data-tela="${k}" style="${k===painel?'':'background:var(--black);color:var(--gold)'}">${n}</button>`).join('')}</div>${relatorios()}</div><div style="width:70px;height:26px;background:#050505;margin:2px auto 0"></div><div style="width:160px;height:8px;background:var(--gold);margin:auto"></div>`;
  scrollTo(0,0);
 }
 function cartao(a){
@@ -129,6 +176,7 @@ document.addEventListener('click',async e=>{
  else if(s.f)ficha(s.f);
  else if(s.r)relatorio(+s.r);
  else if(s.pc)computador();
+ else if(s.tela){painel=s.tela;computador()}
  else if(b.id==='fora'){dentro=false;andar=0;predio();$('cena').scrollIntoView()}
  else if(b.id==='atualizar'){if(await chamar({acao:'ler'}))predio()}
  else if(b.id==='desfazer'){if(!s.ok){s.ok=1;b.textContent='Toque de novo para confirmar';return}if(await chamar({acao:'desfazer'}))predio()}
