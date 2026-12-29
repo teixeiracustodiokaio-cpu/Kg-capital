@@ -70,10 +70,19 @@ function entrada(){
  $('tela').innerHTML=`<label>Link do Apps Script (termina em /exec)<input id="u" type="url"></label><label>Senha<input id="s" type="password" autocomplete="current-password"></label><button class="btn" id="entrar">Entrar</button>`;
  $('u').value=url;
 }
+function grafico(){
+ const h=(dados.historico||[]).slice(-365);
+ if(!h.length)return '<h2>Evolução do patrimônio</h2><p>Ainda sem registros.</p>';
+ const v=h.flatMap(x=>[x.patrimonio,x.custo]),min=Math.min(...v),max=Math.max(...v),folga=(max-min)*0.1||max*0.05||1;
+ const px=i=>h.length>1?8+i*304/(h.length-1):160,py=n=>150-(n-min+folga)/(max-min+2*folga)*140;
+ const linha=(k,cor)=>h.length>1?`<polyline fill="none" stroke="${cor}" stroke-width="2.5" points="${h.map((x,i)=>px(i)+','+py(x[k])).join(' ')}"/>`:`<circle cx="160" cy="${py(h[0][k])}" r="5" fill="${cor}"/>`;
+ const dia=s=>s.split('-').reverse().join('/'),ult=h[h.length-1];
+ return `<h2>Evolução do patrimônio</h2><small>Máximo ${brl(max)}</small><svg viewBox="0 0 320 160" width="100%" role="img" aria-label="Gráfico de patrimônio e custo" style="background:var(--black)">${linha('custo','#9a9aa2')}${linha('patrimonio','#c9a24b')}</svg><small>Mínimo ${brl(min)}<br>${dia(h[0].data)} a ${dia(ult.data)} · <span style="color:var(--gold)">Patrimônio</span> · Custo (cinza)</small>`;
+}
 function predio(){
  const t=Object.keys(EQ).map(calc),soma=k=>t.reduce((s,x)=>s+(x[k]||0),0),falta=t.some(x=>x.valor==null);
  let h=`<div class="sum">${[['Patrimônio',falta?null:soma('valor')],['Custo',soma('custo')],['Lucro/perda em aberto',falta?null:soma('res')],['Lucro/perda com vendas',soma('real')],['Proventos',soma('prov')]].map(([n,v])=>`<div><small>${n}</small><b>${n.startsWith('Lucro')?lp(v):brl(v)}</b></div>`).join('')}</div>${falta?'<small>Falta cotação ou o saldo do CDB para calcular o total.</small>':''}
- <button class="btn" id="atualizar">Atualizar</button><h2>Sede</h2><small>Arraste para os lados para girar, use dois dedos para aproximar e toque para entrar.</small><div id="cena"></div>${dentro?'<button class="btn" id="fora">Voltar ao prédio</button>':''}${dentro&&andar?`<button class="btn" data-r="${andar}">Relatório do chefe</button>`:''}`;
+ <button class="btn" id="atualizar">Atualizar</button>${grafico()}<h2>Sede</h2><small>Arraste para os lados para girar, use dois dedos para aproximar e toque para entrar.</small><div id="cena"></div>${dentro?'<button class="btn" id="fora">Voltar ao prédio</button>':''}${dentro&&andar?`<button class="btn" data-r="${andar}">Relatório do chefe</button>`:''}`;
  h+=ANDARES.map(([n,nome])=>`<button class="andar" data-a="${n}" aria-pressed="${n===andar}"><span>${n?n+'º':'Térreo'} ${nome}</span><span>${n?Object.values(EQ).filter(f=>f[1]===n).length:'CEO'}</span></button>`).join('');
  h+=`<h2 id="sala">${ANDARES.find(x=>x[0]===andar)[1]}</h2>`;
  if(!andar)h+=`<blockquote>Bom dia, diretor. Toque em um andar para visitar a equipe.</blockquote><button class="btn" id="desfazer">Desfazer o último lançamento (de qualquer ativo)</button>
