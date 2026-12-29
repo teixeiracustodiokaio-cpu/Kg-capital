@@ -106,6 +106,23 @@ function destaques(atual,antes){
 function relatorios(){
  const h=dados.historico||[],ha=dados.historicoAtivos||[],hoje=diaDe(Date.now());
  if(painel==='evolucao')return grafico();
+ const pc=n=>n.toFixed(1).replace('.',',')+'%';
+ const barra=(n,v,max,extra='')=>`<div style="margin-top:8px">${linha(n,brl(v)+extra)}<div style="height:10px;width:${max>0?v/max*100:0}%;background:var(--gold)"></div></div>`;
+ if(painel==='carteira'){
+  const l=ANDARES.filter(x=>x[0]).map(([n,nome])=>{const c=Object.keys(EQ).filter(a=>EQ[a][1]===n).map(a=>({a,v:calc(a).valor}));return{nome,v:c.reduce((s,x)=>s+(x.v||0),0),falta:c.filter(x=>x.v==null).map(x=>x.a)}});
+  const total=l.reduce((s,x)=>s+x.v,0),falta=l.flatMap(x=>x.falta);
+  return '<h2>Distribuição da carteira</h2>'+(falta.length?`<p>Fora do cálculo, por falta de valor: ${falta.join(', ')}</p>`:'')+linha('Total',brl(total))+l.filter(x=>x.v>0).sort((a,b)=>b.v-a.v).map(x=>barra(x.nome,x.v,total,' · '+pc(x.v/total*100))).join('');
+ }
+ if(painel==='ranking'){
+  const l=Object.keys(EQ).filter(a=>EQ[a][1]).map(a=>({a,...calc(a)})).filter(x=>x.res!=null&&x.custo>0).map(x=>({...x,p:x.res/x.custo*100})).sort((a,b)=>b.p-a.p);
+  return '<h2>Ranking dos funcionários</h2><small>Rentabilidade em aberto, sem proventos</small>'+(l.map((x,i)=>`<button class="mesa" data-f="${x.a}"><span><b>${i+1}º ${EQ[x.a][0]}</b><br><small>${x.a}</small></span><span style="text-align:right">${x.p>0?'+':''}${pc(x.p)}<br>${lp(x.res)}</span></button>`).join('')||'<p>Sem posições para comparar.</p>');
+ }
+ if(painel==='proventos'){
+  const mv=movimentos().filter(m=>m.tipo==='provento'),agrupar=f=>mv.reduce((o,m)=>(o[f(m)]=(o[f(m)]||0)+ +m.valor,o),{});
+  if(!mv.length)return '<h2>Proventos</h2><p>Nenhum provento lançado. Para lançar, abra a ficha do funcionário e escolha o tipo Provento.</p>';
+  const mes=agrupar(m=>m.dia.slice(0,7)),ativo=agrupar(m=>m.ativo),max=o=>Math.max(...Object.values(o));
+  return '<h2>Proventos por mês</h2>'+linha('Total recebido',brl(mv.reduce((s,m)=>s+ +m.valor,0)))+Object.keys(mes).sort().reverse().map(k=>barra(br(k),mes[k],max(mes))).join('')+'<h3>Por ativo</h3>'+Object.keys(ativo).sort((a,b)=>ativo[b]-ativo[a]).map(k=>barra(k,ativo[k],max(ativo))).join('');
+ }
  if(painel==='boletim'){
   const ant=h.filter(x=>x.data<hoje).pop(),t=Object.keys(EQ).map(a=>({ativo:a,...calc(a)})),falta=t.filter(x=>x.valor==null).map(x=>x.ativo);
   const agora=falta.length?null:{patrimonio:t.reduce((s,x)=>s+x.valor,0),custo:t.reduce((s,x)=>s+x.custo,0)};
@@ -127,7 +144,7 @@ function relatorios(){
 }
 document.addEventListener('change',e=>{if(e.target.id==='mes'){mesSel=e.target.value;computador()}});
 function computador(){
- $('tela').innerHTML=`<button class="btn" data-a="0">Voltar à minha sala</button><div style="margin-top:14px;border:10px solid #050505;border-radius:12px;outline:2px solid var(--gold);background:var(--card);padding:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">${[['boletim','Boletim'],['fechamento','Fechamento'],['balanco','Balanço'],['evolucao','Evolução']].map(([k,n])=>`<button class="btn" data-tela="${k}" style="${k===painel?'':'background:var(--black);color:var(--gold)'}">${n}</button>`).join('')}</div>${relatorios()}</div><div style="width:70px;height:26px;background:#050505;margin:2px auto 0"></div><div style="width:160px;height:8px;background:var(--gold);margin:auto"></div>`;
+ $('tela').innerHTML=`<button class="btn" data-a="0">Voltar à minha sala</button><div style="margin-top:14px;border:10px solid #050505;border-radius:12px;outline:2px solid var(--gold);background:var(--card);padding:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">${[['boletim','Boletim'],['fechamento','Fechamento'],['balanco','Balanço'],['evolucao','Evolução'],['carteira','Carteira'],['ranking','Ranking'],['proventos','Proventos']].map(([k,n])=>`<button class="btn" data-tela="${k}" style="${k===painel?'':'background:var(--black);color:var(--gold)'}">${n}</button>`).join('')}</div>${relatorios()}</div><div style="width:70px;height:26px;background:#050505;margin:2px auto 0"></div><div style="width:160px;height:8px;background:var(--gold);margin:auto"></div>`;
  scrollTo(0,0);
 }
 function cartao(a){
