@@ -208,13 +208,23 @@ function desenhar(){
 }
 const OURO=0xc9a24b,PRETO=0x0b0b0c,CINZA=0x55555d,CLARO=0x9a9aa2,VIDRO=0x23262c;
 const cil=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,14),bola=r=>new THREE.SphereGeometry(r,18,14);
+let maos=[];
+setInterval(()=>{
+ if(!R||!dentro||document.hidden||!R.domElement.isConnected)return;
+ const s=Date.now()/1000;for(const o of maos)o.m.position.y=o.y+Math.max(0,Math.sin(s*9+o.fase))*o.a;
+ desenhar();
+},90);
 function pessoa(x,z,terno,pele,cabelo,gravata,d){
  const p=(g,c,px,py,pz)=>peca(g,c,x+px,py,z+pz,d);
  p(cx(0.75,0.1,0.65),PRETO,0,0.52,0);p(cx(0.75,0.95,0.1),PRETO,0,1.05,-0.34);p(cil(0.06,0.06,0.5),CLARO,0,0.26,0);
  for(const l of [-0.16,0.16]){p(cx(0.2,0.18,0.55),terno,l,0.66,0.2);p(cx(0.18,0.6,0.18),terno,l,0.33,0.45);p(cx(0.2,0.1,0.32),PRETO,l,0.05,0.53)}
  p(cil(0.3,0.23,0.75),terno,0,1.08,0).scale.z=0.65;
  p(cx(0.16,0.42,0.04),0xf2f2f2,0,1.23,0.18);p(cx(0.06,0.36,0.04),gravata,0,1.18,0.205);
- for(const l of [-0.37,0.37]){p(cil(0.09,0.08,0.48),terno,l,1.17,0.05).rotation.x=-0.35;p(cil(0.075,0.07,0.45),terno,l*0.9,0.95,0.32).rotation.x=-1.4;p(bola(0.08),pele,l*0.85,0.94,0.56)}
+ for(const l of [-0.37,0.37]){
+  p(cil(0.09,0.08,0.48),terno,l,1.17,0.05).rotation.x=-0.35;
+  const braco=p(cil(0.075,0.07,0.45),terno,l*0.9,0.95,0.32);braco.rotation.x=-1.4;const mao=p(bola(0.08),pele,l*0.6,0.98,0.56),fase=x*3+z+(l>0?2.4:0);
+  maos.push({m:braco,y:0.95,a:0.025,fase},{m:mao,y:0.98,a:0.06,fase});
+ }
  p(cil(0.09,0.09,0.14),pele,0,1.5,0);p(bola(0.23),pele,0,1.75,0).scale.set(0.95,1.12,0.95);
  p(new THREE.SphereGeometry(0.248,18,10,0,Math.PI*2,0,Math.PI*0.42),cabelo,0,1.8,-0.02).rotation.x=-0.25;
  for(const l of [-0.08,0.08])p(bola(0.028),PRETO,l,1.78,0.21);
@@ -223,7 +233,10 @@ function pessoa(x,z,terno,pele,cabelo,gravata,d){
 function mesa(x,z,larg,d){
  peca(cx(larg,0.1,0.8),PRETO,x,0.85,z+0.75,d);peca(cx(larg,0.04,0.82),OURO,x,0.79,z+0.75,d);
  for(const l of [-1,1])peca(cx(0.1,0.8,0.7),CINZA,x+l*(larg/2-0.1),0.4,z+0.75,d);
- peca(cx(0.55,0.38,0.05),PRETO,x+larg*0.32,1.14,z+0.7,d).rotation.y=-0.5;
+ const g=new THREE.Group();g.position.set(x+larg*0.34,0.9,z+0.72);g.rotation.y=-0.55;cen.add(g);const antes=cen;cen=g;
+ peca(cx(0.3,0.03,0.22),CLARO,0,0.02,0,d);peca(cx(0.06,0.18,0.05),CLARO,0,0.11,0,d);peca(cx(0.66,0.44,0.05),PRETO,0,0.4,0,d);
+ peca(cx(0.6,0.38,0.01),0x5fb4ff,0,0.4,-0.033,d);peca(cx(0.1,0.1,0.01),OURO,0,0.4,0.031,d);cen=antes;
+ peca(cx(0.55,0.03,0.2),0x2b2b30,x,0.915,z+0.56,d);peca(cx(0.46,0.01,0.13),CLARO,x,0.935,z+0.56,d);peca(cx(0.09,0.04,0.13),CLARO,x-0.45,0.92,z+0.58,d);
 }
 function salaCeo(){
  giro=0.15;alto=0.9;base=12;
@@ -314,15 +327,15 @@ function entorno(y,W,D){
  for(let i=0;i<=6;i++)for(const z of [-2.4,2.4])peca(cx(0.08,0.02,2.8),0xeeeeee,-6+i*2,y+0.1,est+z);
  for(let i=0;i<6;i++)for(const [k,z] of [[0,-2.4],[1,2.4]])carro(-5+i*2,y+0.08,est+z,[CINZA,PRETO,OURO,0xd8d8d8,0x9a2430,0x2b4d8c][(i+k*2)%6]);
  const cores=[0xd9c6a5,0xb86b4b,0x8fa3b8,0xe4e0d6,0x9a8f86,0xc9a66b];
- [-10,-5,0,5,10].forEach((x,i)=>{vizinho(x,y,rua+6,4,2.2+(i%2)*0.7,cores[i],Math.PI);vizinho(x,y,tras-5,4,3.5+(i*7%4),cores[(i+2)%6],0)});
- [-20,-12,-4,4,12].forEach((z,i)=>{vizinho(-21.5,y,z,6,3+(i*5%4),cores[(i+3)%6],Math.PI/2);vizinho(21.5,y,z,6,3+(i*3%4),cores[(i+1)%6],-Math.PI/2)});
+ [-8,8].forEach((x,i)=>{vizinho(x,y,rua+6,4,2.2+(i%2)*0.7,cores[i],Math.PI);vizinho(x,y,tras-5,4,3.5+(i*7%4),cores[(i+2)%6],0)});
+ [-12,6].forEach((z,i)=>{vizinho(-21.5,y,z,6,3+(i*5%4),cores[(i+3)%6],Math.PI/2);vizinho(21.5,y,z,6,3+(i*3%4),cores[(i+1)%6],-Math.PI/2)});
  for(let x=-12;x<=12;x+=4){arvore(x,y,rua+2.9,0.7);arvore(x+2,y,tras+2.9,0.9)}
  for(const x of [-12.8,12.8])for(let z=-14;z<=4;z+=3.6)arvore(x,y,z,0.9);
  for(const x of [-6,6])peca(bola(0.5),0x2f8a3d,x,y+0.3,D/2+0.8);
 }
 function montar(){
  if(cen)cen.traverse(o=>{if(o.geometry&&!o.isSprite)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});
- cen=new THREE.Scene();cen.background=new THREE.Color(0x8fa3bd);alvos=[];zoom=1;
+ maos=[];cen=new THREE.Scene();cen.background=new THREE.Color(0x8fa3bd);alvos=[];zoom=1;
  cen.add(new THREE.AmbientLight(0xffffff,0.75));const l=new THREE.DirectionalLight(0xfff0d0,0.75);l.position.set(5,10,8);cen.add(l);
  if(!dentro)return exterior();
  if(!andar)return salaCeo();
