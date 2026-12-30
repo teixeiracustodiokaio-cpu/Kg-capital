@@ -311,7 +311,7 @@ function carro(x,y,z,cor){
 function janela(x,y,z,larg,lateral){
  const g=new THREE.Group();g.position.set(x,y,z);if(lateral)g.rotation.y=Math.PI/2;cen.add(g);
  const sala=cen;cen=g;
- peca(cx(larg,2,0.04),OURO,0,0,0);peca(cx(larg-0.16,1.84,0.05),0xa9c6e2,0,0,0.02);peca(cx(0.07,1.84,0.06),OURO,0,0,0.04);peca(cx(larg-0.16,0.07,0.06),OURO,0,0,0.04);
+ peca(cx(larg,2,0.04),OURO,0,0,0);peca(cx(larg-0.16,1.84,0.05),noite()?0x1c2747:0xa9c6e2,0,0,0.02);peca(cx(0.07,1.84,0.06),OURO,0,0,0.04);peca(cx(larg-0.16,0.07,0.06),OURO,0,0,0.04);
  cen=sala;
 }
 function bebedouro(x,z){
@@ -353,7 +353,7 @@ function exterior(){
  for(const x of [-2.9,2.9]){peca(cx(1.2,0.35,0.7),0x2a2a2e,x,-0.52,2.75);for(const a of [-0.3,0.3])peca(bola(0.3),0x2f8a3d,x+a,-0.15,2.75)}
 }
 function vidro(geo,x,y,z,d){
- const m=peca(geo,0,x,y,z,d);m.material.dispose();m.material=new THREE.MeshPhongMaterial({color:0x3d6a8f,specular:0xffffff,shininess:90,emissive:0x0b1c2b});return m;
+ const m=peca(geo,0,x,y,z,d);m.material.dispose();m.material=new THREE.MeshPhongMaterial({color:0x3d6a8f,specular:0xffffff,shininess:90,emissive:noite()?0x8a6d24:0x0b1c2b});return m;
 }
 function arvore(x,y,z,t){
  peca(cil(0.1*t,0.15*t,1.1*t),0x6b4424,x,y+0.55*t,z);
@@ -362,7 +362,7 @@ function arvore(x,y,z,t){
 function vizinho(x,y,z,larg,h,cor,face){
  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=face;cen.add(g);const antes=cen;cen=g;
  peca(cx(larg,h,3.4),cor,0,h/2,0);peca(cx(larg+0.2,0.18,3.6),0x5a5550,0,h+0.09,0);peca(cx(0.7,0.9,0.05),0x3b2616,0,0.45,1.72);
- for(let a=1.5;a<h-0.3;a+=1.1)for(let b=-larg/2+0.7;b<larg/2-0.4;b+=1.1)peca(cx(0.65,0.65,0.05),0x9cc3e0,b,a,1.72);
+ for(let a=1.5;a<h-0.3;a+=1.1)for(let b=-larg/2+0.7;b<larg/2-0.4;b+=1.1){const j=peca(cx(0.65,0.65,0.05),0x9cc3e0,b,a,1.72);if(noite()&&Math.round(a*3+b*2)%3)acesa(j)}
  cen=antes;
 }
 function entorno(y,W,D){
@@ -383,11 +383,14 @@ function entorno(y,W,D){
  for(let x=-12;x<=12;x+=4){arvore(x,y,rua+2.9,0.7);arvore(x+2,y,tras+2.9,0.9)}
  for(const x of [-12.8,12.8])for(let z=-14;z<=4;z+=3.6)arvore(x,y,z,0.9);
  for(const x of [-6,6])peca(bola(0.5),0x2f8a3d,x,y+0.3,D/2+0.8);
+ for(let x=-14;x<=14;x+=7){peca(cil(0.06,0.09,2.4),CLARO,x,y+1.2,rua-2);const lamp=peca(bola(0.2),0xdddddd,x,y+2.5,rua-2);if(noite())acesa(lamp)}
 }
+const noite=()=>{const h=new Date().getHours();return h>=18||h<6};
+const acesa=m=>{m.material.dispose();m.material=new THREE.MeshBasicMaterial({color:0xffd97a})};
 function montar(){
  if(cen)cen.traverse(o=>{if(o.geometry&&!o.isSprite)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});
- maos=[];cen=new THREE.Scene();cen.background=new THREE.Color(0x8fa3bd);alvos=[];zoom=1;
- cen.add(new THREE.AmbientLight(0xffffff,0.75));const l=new THREE.DirectionalLight(0xfff0d0,0.75);l.position.set(5,10,8);cen.add(l);
+ maos=[];cen=new THREE.Scene();cen.background=new THREE.Color(noite()?0x0d1330:0x8fa3bd);alvos=[];zoom=1;
+ const luz=noite()?(dentro?0.65:0.4):0.75;cen.add(new THREE.AmbientLight(0xffffff,luz));const l=new THREE.DirectionalLight(noite()?0x9fb4ff:0xfff0d0,luz);l.position.set(5,10,8);cen.add(l);
  if(!dentro)return exterior();
  if(!andar)return salaCeo();
  const eq=dados.funcionarios.filter(f=>+f.andar===andar),col=Math.max(3,Math.ceil(Math.sqrt(eq.length))),lin=Math.max(1,Math.ceil(eq.length/col));
