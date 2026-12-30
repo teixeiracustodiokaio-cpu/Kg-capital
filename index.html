@@ -434,6 +434,14 @@ function tocar(e){
  const h=ray.intersectObjects(alvos)[0];if(!h||ocupado)return;const d=h.object.userData;
  if(d.f)ficha(d.f);else if(d.r)relatorio(d.r);else if(d.pc)computador();else{andar=d.a;dentro=true;predio();$('cena').scrollIntoView()}
 }
+let vistaAtual='',quadroAnim=0;
+function voar(){
+ cancelAnimationFrame(quadroAnim);const vista=dentro+':'+andar;
+ if(vista===vistaAtual||matchMedia('(prefers-reduced-motion: reduce)').matches){vistaAtual=vista;desenhar();return}
+ vistaAtual=vista;const t0=performance.now();
+ const passo=agora=>{const k=Math.max(0,Math.min(1,(agora-t0)/900));zoom=1+1.2*Math.pow(1-k,3);desenhar();if(k<1)quadroAnim=requestAnimationFrame(passo)};
+ passo(t0);
+}
 function cena3d(){
  try{
   if(!R){
@@ -441,7 +449,8 @@ function cena3d(){
    cam=new THREE.PerspectiveCamera(42,1,0.1,200);
    const el=R.domElement,dedos=new Map();let andou=0,dist=0;
    el.style.touchAction='pan-y';el.style.display='block';
-   el.onpointerdown=e=>{if(!dedos.size)andou=0;dedos.set(e.pointerId,e);dist=0};
+   el.onwheel=e=>{if(!e.ctrlKey)return;e.preventDefault();cancelAnimationFrame(quadroAnim);zoom=Math.min(1.8,Math.max(0.4,zoom*(1+e.deltaY*0.01)));desenhar()};
+   el.onpointerdown=e=>{cancelAnimationFrame(quadroAnim);if(!dedos.size)andou=0;dedos.set(e.pointerId,e);dist=0};
    el.onpointermove=e=>{
     const a=dedos.get(e.pointerId);if(!a)return;dedos.set(e.pointerId,e);
     if(dedos.size===2){const [p,q]=[...dedos.values()],n=Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY);if(dist)zoom=Math.min(1.8,Math.max(0.4,zoom*dist/n));dist=n;andou=99}
@@ -452,7 +461,7 @@ function cena3d(){
    el.onpointercancel=e=>dedos.delete(e.pointerId);
   }
   const w=$('cena').clientWidth,h=Math.round(w*1.15);R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
-  $('cena').appendChild(R.domElement);montar();desenhar();
+  $('cena').appendChild(R.domElement);montar();voar();
  }catch(e){$('cena').textContent='O 3D não abriu neste aparelho. Use a lista abaixo.'}
 }
 function olho(oculto){
