@@ -203,7 +203,7 @@ function ficha(a){
  const c=calc(a),cdb=EQ[a][2]==='MANUAL';
  $('tela').innerHTML=`<button class="btn" data-a="${EQ[a][1]}">Voltar à sede</button><h2>${EQ[a][0]} (${a})</h2>
  ${cartao(a)}
- ${cdb?'<label>Saldo atual em R$<input id="sd" inputmode="decimal"></label><button class="btn" id="saldo" data-s="${a}">Salvar saldo</button>':''}
+ ${cdb?`<label>Saldo atual em R$<input id="sd" inputmode="decimal"></label><button class="btn" id="saldo" data-s="${a}">Salvar saldo</button>`:''}
  <h3>Novo lançamento</h3><label>Tipo<select id="tp"><option value="compra">Compra ou aplicação</option><option value="venda">Venda ou resgate</option><option value="provento">Provento</option></select></label>
  ${cdb?'':'<label>Quantidade (deixe vazio em provento)<input id="q" inputmode="decimal"></label>'}
  <label>Valor total em R$<input id="v" inputmode="decimal"></label><label>Data da operação<input id="dt" type="date" value="${isoDia(Date.now())}" max="${isoDia(Date.now())}"></label><button class="btn" data-l="${a}">Registrar</button>
