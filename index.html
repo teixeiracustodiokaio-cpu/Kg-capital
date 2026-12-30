@@ -29,6 +29,7 @@ blockquote{margin:12px 0;padding:12px;background:var(--card);border-left:3px sol
 #nav[hidden]{display:none}#nav button{flex:1;padding:16px 4px;background:none;border:0;color:var(--dim);font:600 .95rem system-ui;cursor:pointer}
 #nav button[aria-current=page]{color:var(--gold);box-shadow:inset 0 3px var(--gold)}
 main{padding-bottom:90px}.btn,input,select{border-radius:12px}.mesa,blockquote{border-radius:12px}
+.sum{border:0;padding:0;gap:10px}.sum>div{background:var(--card);border-radius:14px;padding:12px 14px}.sum>div:first-child{grid-column:1/-1;border:1px solid var(--gold);background:linear-gradient(135deg,#2c2718,var(--card))}.sum>div:first-child b{font-size:2rem;color:var(--gold)}.sum>div:first-child .v .v,.sum>div:first-child .v::after{font-size:inherit}
 </style></head><body><main>
 <h1>KG CAPITAL</h1><p class="c">Sua riqueza. Nossa gestão.</p>
 <p class="c" id="st" role="status"></p>
@@ -101,7 +102,8 @@ function grafico(lista=dados.historico,titulo='Evolução do patrimônio',rotulo
  const px=i=>h.length>1?8+i*304/(h.length-1):160,py=n=>150-(n-min+folga)/(max-min+2*folga)*140;
  const linha=(k,cor)=>h.length>1?`<polyline fill="none" stroke="${cor}" stroke-width="2.5" points="${h.map((x,i)=>px(i)+','+py(x[k])).join(' ')}"/>`:`<circle cx="160" cy="${py(h[0][k])}" r="5" fill="${cor}"/>`;
  const dia=s=>s.split('-').reverse().join('/'),ult=h[h.length-1];
- return `<h2>${titulo}</h2><small>Máximo ${brl(max)}</small><svg viewBox="0 0 320 160" width="100%" role="img" aria-label="Gráfico de valor e custo" style="background:var(--black)">${linha('custo','#9a9aa2')}${linha('patrimonio','#c9a24b')}</svg><small>Mínimo ${brl(min)}<br>${dia(h[0].data)} a ${dia(ult.data)} · <span style="color:var(--gold)">${rotulo}</span> · Custo (cinza)</small>`;
+ const area=h.length>1?`<polygon fill="#c9a24b" opacity="0.18" points="8,158 ${h.map((x,i)=>px(i)+','+py(x.patrimonio)).join(' ')} 312,158"/>`:'';
+ return `<h2>${titulo}</h2><small>Máximo ${brl(max)}</small><svg viewBox="0 0 320 160" width="100%" role="img" aria-label="Gráfico de valor e custo" style="background:var(--black)">${area}${linha('custo','#9a9aa2')}${linha('patrimonio','#c9a24b')}</svg><small>Mínimo ${brl(min)}<br>${dia(h[0].data)} a ${dia(ult.data)} · <span style="color:var(--gold)">${rotulo}</span> · Custo (cinza)</small>`;
 }
 let painel='boletim',mesSel='';
 const diaDe=d=>new Date(d).toLocaleDateString('sv');
@@ -135,7 +137,10 @@ function relatorios(){
  if(painel==='carteira'){
   const l=ANDARES.filter(x=>x[0]).map(([n,nome])=>{const c=Object.keys(EQ).filter(a=>EQ[a][1]===n).map(a=>({a,v:calc(a).valor}));return{nome,v:c.reduce((s,x)=>s+(x.v||0),0),falta:c.filter(x=>x.v==null).map(x=>x.a)}});
   const total=l.reduce((s,x)=>s+x.v,0),falta=l.flatMap(x=>x.falta);
-  return '<h2>Distribuição da carteira</h2>'+(falta.length?`<p>Fora do cálculo, por falta de valor: ${falta.join(', ')}</p>`:'')+linha('Total',brl(total))+l.filter(x=>x.v>0).sort((a,b)=>b.v-a.v).map(x=>barra(x.nome,x.v,total,' · '+pc(x.v/total*100))).join('');
+  const cores=['#c9a24b','#5fb4ff','#4ccb7a','#d9774b','#a98bd9','#9a9aa2'],com=l.filter(x=>x.v>0).sort((a,b)=>b.v-a.v);let ac=0;
+  const fatias=com.map((x,i)=>`${cores[i]} ${ac/total*100}% ${(ac+=x.v)/total*100}%`).join(',');
+  const pizza=com.length?`<div role="img" aria-label="Gráfico de pizza por andar" style="width:200px;height:200px;margin:14px auto;border-radius:50%;background:conic-gradient(${fatias});display:grid;place-items:center"><div style="width:110px;height:110px;border-radius:50%;background:var(--card)"></div></div>`+com.map((x,i)=>`<div><span style="color:${cores[i]}">●</span> ${x.nome}: ${pc(x.v/total*100)}</div>`).join(''):'';
+  return '<h2>Distribuição da carteira</h2>'+pizza+(falta.length?`<p>Fora do cálculo, por falta de valor: ${falta.join(', ')}</p>`:'')+linha('Total',brl(total))+l.filter(x=>x.v>0).sort((a,b)=>b.v-a.v).map(x=>barra(x.nome,x.v,total,' · '+pc(x.v/total*100))).join('');
  }
  if(painel==='ranking'){
   const l=Object.keys(EQ).filter(a=>EQ[a][1]).map(a=>({a,...calc(a)})).filter(x=>x.res!=null&&x.custo>0).map(x=>({...x,p:x.res/x.custo*100})).sort((a,b)=>b.p-a.p);
