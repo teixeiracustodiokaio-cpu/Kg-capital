@@ -20,7 +20,7 @@ h1{text-align:center;margin:0}.c{text-align:center;color:var(--dim)}small{color:
 .andar[aria-pressed=true]{background:var(--wood)}
 .mesa{padding:12px;background:var(--card);border-bottom:6px solid var(--wood);margin-bottom:10px}
 label{display:block;margin-top:10px;color:var(--dim)}
-input,select{width:100%;padding:10px;font:inherit;background:var(--black);color:var(--ink);border:1px solid var(--wood)}
+textarea,input,select{width:100%;padding:10px;font:inherit;background:var(--black);color:var(--ink);border:1px solid var(--wood)}
 .btn{width:100%;margin-top:12px;padding:12px;border:0;background:var(--gold);color:var(--black);font:600 1rem system-ui;cursor:pointer}
 .btn:disabled{opacity:.5}
 blockquote{margin:12px 0;padding:12px;background:var(--card);border-left:3px solid var(--gold)}
@@ -132,6 +132,7 @@ function destaques(atual,antes){
 function relatorios(){
  const h=dados.historico||[],ha=dados.historicoAtivos||[],hoje=diaDe(Date.now());
  if(painel==='evolucao')return grafico();
+ if(painel==='notas')return formNotas();
  const pc=n=>n.toFixed(1).replace('.',',')+'%';
  const barra=(n,v,max,extra='')=>`<div style="margin-top:8px">${linha(n,brl(v)+extra)}<div style="height:10px;width:${max>0?v/max*100:0}%;background:var(--gold)"></div></div>`;
  if(painel==='carteira'){
@@ -173,7 +174,7 @@ function relatorios(){
 }
 document.addEventListener('change',e=>{if(e.target.id==='mes'){mesSel=e.target.value;computador()}});
 function computador(){
- $('tela').innerHTML=`<button class="btn" data-a="0">Voltar à minha sala</button><div style="margin-top:14px;border:10px solid #050505;border-radius:12px;outline:2px solid var(--gold);background:var(--card);padding:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">${[['boletim','Boletim'],['fechamento','Fechamento'],['balanco','Balanço'],['evolucao','Evolução'],['carteira','Carteira'],['ranking','Ranking'],['proventos','Proventos']].map(([k,n])=>`<button class="btn" data-tela="${k}" style="${k===painel?'':'background:var(--black);color:var(--gold)'}">${n}</button>`).join('')}</div>${relatorios()}</div><div style="width:70px;height:26px;background:#050505;margin:2px auto 0"></div><div style="width:160px;height:8px;background:var(--gold);margin:auto"></div>`;
+ $('tela').innerHTML=`<button class="btn" data-a="0">Voltar à minha sala</button><div style="margin-top:14px;border:10px solid #050505;border-radius:12px;outline:2px solid var(--gold);background:var(--card);padding:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">${[['boletim','Boletim'],['fechamento','Fechamento'],['balanco','Balanço'],['evolucao','Evolução'],['carteira','Carteira'],['ranking','Ranking'],['proventos','Proventos'],['notas','Anotações']].map(([k,n])=>`<button class="btn" data-tela="${k}" style="${k===painel?'':'background:var(--black);color:var(--gold)'}">${n}</button>`).join('')}</div>${relatorios()}</div><div style="width:70px;height:26px;background:#050505;margin:2px auto 0"></div><div style="width:160px;height:8px;background:var(--gold);margin:auto"></div>`;
  scrollTo(0,0);
 }
 function cartao(a){
@@ -191,9 +192,11 @@ function predio(){
  let h=`<div class="sum">${[['Patrimônio',falta?null:soma('valor')],['Custo',soma('custo')],['Lucro/perda em aberto',falta?null:soma('res')],['Lucro/perda com vendas',soma('real')],['Proventos',soma('prov')]].map(([n,v])=>`<div><small>${n}</small><b>${n.startsWith('Lucro')?lp(v):brl(v)}</b></div>`).join('')}</div>${falta?'<small>Falta cotação ou o saldo do CDB para calcular o total.</small>':''}
  <button class="btn" id="atualizar">Atualizar</button><h2>Sede</h2><small>Arraste para os lados para girar, use dois dedos para aproximar e toque para entrar.</small><div id="cena"></div>${dentro?'<button class="btn" id="fora">Voltar ao prédio</button>':''}${dentro&&andar&&andar<7?`<button class="btn" data-r="${andar}">Relatório do chefe</button>`:''}${dentro&&!andar?'<button class="btn" data-pc="1">Abrir meu computador</button>':''}`;
  h+=`<button class="andar" data-a="7" aria-pressed="${andar===7}"><span>Cobertura: Sala de reuniões</span><span>19h30</span></button>`;
+ h+=`<button class="andar" data-a="8" aria-pressed="${andar===8}"><span>Minha casa</span><span>Anotações</span></button>`;
  h+=ANDARES.map(([n,nome])=>`<button class="andar" data-a="${n}" aria-pressed="${n===andar}"><span>${n?n+'º':'Térreo'} ${nome}</span><span>${n?Object.values(EQ).filter(f=>f[1]===n).length:'CEO'}</span></button>`).join('');
- h+=`<h2 id="sala">${andar===7?'Sala de reuniões':ANDARES.find(x=>x[0]===andar)[1]}</h2>`;
- if(andar===7)h+=aberta()?`<blockquote>Diretor, a reunião está aberta. Toque em um chefe ou em você.</blockquote><button class="btn" data-m="0">Resumo geral do dia</button>`+[1,2,3,4,5,6].map(n=>`<button class="btn" data-m="${n}">Relatório de ${CHEFES[n]}</button>`).join(''):'<blockquote>A reunião de diretoria acontece das 19h30 à 00h.</blockquote>';
+ h+=`<h2 id="sala">${andar===8?'Minha casa':andar===7?'Sala de reuniões':ANDARES.find(x=>x[0]===andar)[1]}</h2>`;
+ if(andar===8)h+=formNotas();
+ else if(andar===7)h+=aberta()?`<blockquote>Diretor, a reunião está aberta. Toque em um chefe ou em você.</blockquote><button class="btn" data-m="0">Resumo geral do dia</button>`+[1,2,3,4,5,6].map(n=>`<button class="btn" data-m="${n}">Relatório de ${CHEFES[n]}</button>`).join(''):'<blockquote>A reunião de diretoria acontece das 19h30 à 00h.</blockquote>';
  else if(!andar)h+=`<blockquote>Bom dia, diretor. Toque em um andar para visitar a equipe.</blockquote>
  <h3>Cadastrar funcionário</h3><label>Nome fictício<input id="fn" maxlength="40"></label><label>Código do ativo (ex.: PETR4, IVVB11, AAPL)<input id="fa" maxlength="20" autocapitalize="characters"></label>
  <label>Cotação<select id="ft"><option value="B3">Bolsa do Brasil (B3)</option><option value="EUA">Bolsa dos EUA</option><option value="MANUAL">Sem cotação: CDB, Tesouro, outros</option></select></label>
@@ -228,6 +231,7 @@ document.addEventListener('click',async e=>{
  else if(s.r)relatorio(+s.r);
  else if(s.pc)computador();
  else if(s.m)pauta(+s.m);
+ else if(s.n){if(await chamar({acao:'anotar',caderno:s.n,texto:$('n_'+s.n).value}))b.textContent='Salvo ✓'}
  else if(s.ata)ata(s.ata);
  else if(s.tela){painel=s.tela;computador()}
  else if(b.id==='fora'){dentro=false;andar=0;predio();$('cena').scrollIntoView()}
@@ -334,7 +338,7 @@ function predioAbaixo(){
 }
 function exterior(){
  giro=0.5;alto=4;base=24;
- entorno(-0.75,6,4);
+ entorno(-0.75,6,4);casaFora();
  peca(cx(10,0.08,6.4),0xb9b6ae,0,-0.7,0.6);
  for(let i=0;i<4;i++)peca(cx(4.4-i*0.35,0.1,1.5-i*0.32),0xd6d2c8,0,-0.66+i*0.08,2.7-i*0.16);
  for(const [n,nome] of ANDARES){
@@ -467,6 +471,27 @@ function pauta(n){
  if(!n){const fm=destaqueMes();h+='<h3>Funcionário do mês (parcial)</h3>'+(fm?`<blockquote>★ ${EQ[fm.a][0]} (${fm.a}): ${lp(fm.v)} no mês</blockquote>`:'<p>Ainda sem destaque.</p>')+'<h3>Atas anteriores</h3>'+((dados.historico||[]).filter(x=>x.data<hoje).slice(-30).reverse().map(x=>`<button class="btn" data-ata="${x.data}">Ata de ${br(x.data)}</button>`).join('')||'<p>Ainda não há atas.</p>')}
  $('tela').innerHTML=h;scrollTo(0,0);
 }
+const CADERNOS=[['metas','Metas'],['compras','Compras futuras'],['estrategias','Estratégias']];
+const formNotas=()=>CADERNOS.map(([k,n])=>`<label>${n}<textarea id="n_${k}" rows="6" maxlength="20000">${esc((dados.notas||{})[k]||'')}</textarea></label><button class="btn" data-n="${k}">Salvar ${n}</button>`).join('');
+function casaFora(){
+ const d={a:8},x=-7.6,y=-0.7;
+ peca(cx(3,1.8,3),0xe4e0d6,x,y+0.9,0.2,d);
+ peca(new THREE.ConeGeometry(2.45,1.3,4),0x8a3b2e,x,y+2.45,0.2,d).rotation.y=Math.PI/4;
+ peca(cx(0.7,1.1,0.06),0x4a2e1b,x,y+0.55,1.73,d);
+ for(const l of [-0.95,0.95]){const j=peca(cx(0.6,0.6,0.05),0x9cc3e0,x+l,y+1.05,1.73,d);if(noite())acesa(j)}
+ const s=placa('Minha casa',x,y+3.6,0.2,2.4);s.userData=d;alvos.push(s);
+}
+function minhaCasa(){
+ giro=0.12;alto=0.9;base=14;
+ peca(cx(9,0.2,8),0x6b4a30,0,-0.1,0);peca(cx(9,3.6,0.2),0xcfc6b4,0,1.8,-4);peca(cx(0.2,3.6,8),0xbdb3a0,-4.5,1.8,0);
+ for(const x of [-2.5,2.5])janela(x,2,-3.86,1.7);
+ peca(cx(4,0.04,3),0x2b2b30,0,0.02,0.3);
+ mesa(0,-1.2,2.6);pessoa(0,-1.2,0x2b4d8c,0xd9a47c,0x2a1b12,0x2b4d8c);
+ peca(cx(1,0.5,2.6),0x55555d,-3.7,0.35,0.8);peca(cx(0.3,1,2.6),0x55555d,-4.2,0.7,0.8);
+ peca(cil(0.25,0.18,0.5),OURO,3.6,0.25,-3);peca(bola(0.5),0x2f8a3d,3.6,0.95,-3);
+ placa('Escritório de casa',0,3.1,-3.6,3.4);
+ entorno(-0.2,9,8);
+}
 function montar(){
  if(cen)cen.traverse(o=>{if(o.geometry&&!o.isSprite)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});
  maos=[];cen=new THREE.Scene();cen.background=new THREE.Color(noite()?0x0d1330:0x8fa3bd);alvos=[];zoom=1;
@@ -474,6 +499,7 @@ function montar(){
  if(!dentro)return exterior();
  if(!andar)return salaCeo();
  if(andar===7)return salaReuniao();
+ if(andar===8)return minhaCasa();
  const eq=dados.funcionarios.filter(f=>+f.andar===andar),col=Math.max(3,Math.ceil(Math.sqrt(eq.length))),lin=Math.max(1,Math.ceil(eq.length/col));
  const esc3=Math.min(1,3/col,3/lin);giro=0.12;alto=0.8;base=21;
  peca(cx(13,0.2,14),CINZA,0,-0.1,0);peca(cx(13,4.6,0.2),0x1b1b1e,0,2.3,-7);peca(cx(0.2,4.6,14),0x2b2b30,-6.5,2.3,0);
