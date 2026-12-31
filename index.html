@@ -228,6 +228,7 @@ document.addEventListener('click',async e=>{
  else if(s.r)relatorio(+s.r);
  else if(s.pc)computador();
  else if(s.m)pauta(+s.m);
+ else if(s.ata)ata(s.ata);
  else if(s.tela){painel=s.tela;computador()}
  else if(b.id==='fora'){dentro=false;andar=0;predio();$('cena').scrollIntoView()}
  else if(b.id==='atualizar'){if(await chamar({acao:'ler'}))predio()}
@@ -392,10 +393,51 @@ function entorno(y,W,D){
 const noite=()=>{const h=new Date().getHours();return h>=18||h<6};
 const acesa=m=>{m.material.dispose();m.material=new THREE.MeshBasicMaterial({color:0xffd97a})};
 const aberta=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()>=1170};
+function alertas(ids){
+ const h=dados.historicoAtivos||[];
+ return ids.map(a=>{
+  const c=calc(a);if(c.valor==null)return a+': sem cotação ou saldo';
+  if(EQ[a][2]!=='MANUAL'||!c.valor)return '';
+  const l=h.filter(x=>x.ativo===a).sort((x,y)=>x.data<y.data?-1:1);let desde='';
+  for(let i=l.length-1;i>=0&&Math.abs(l[i].patrimonio-c.valor)<0.005;i--)desde=l[i].data;
+  const dias=desde?Math.floor((Date.now()-new Date(desde+'T12:00:00'))/864e5):0;
+  return dias>=30?`${a}: saldo sem mudança há ${dias} dias`:'';
+ }).filter(Boolean);
+}
+function destaqueMes(){
+ const h=dados.historicoAtivos||[],mes=diaDe(Date.now()).slice(0,7);let melhor=null;
+ for(const a of Object.keys(EQ).filter(a=>EQ[a][1])){
+  const l=h.filter(x=>x.ativo===a).sort((x,y)=>x.data<y.data?-1:1),doMes=l.filter(x=>x.data.startsWith(mes));
+  const ini=l.filter(x=>x.data<mes).pop()||doMes[0],fim=doMes[doMes.length-1];
+  if(!fim||ini===fim||!fim.custo)continue;
+  const v=(fim.patrimonio-fim.custo)-(ini.patrimonio-ini.custo),p=v/fim.custo;
+  if(v>0.004&&(!melhor||p>melhor.p))melhor={a,v,p};
+ }
+ return melhor;
+}
+function telao(){
+ const c=document.createElement('canvas');c.width=768;c.height=288;const g=c.getContext('2d'),h=(dados.historico||[]).slice(-60);
+ g.fillStyle='#0b0b0c';g.fillRect(0,0,768,288);g.strokeStyle='#c9a24b';g.lineWidth=12;g.strokeRect(0,0,768,288);
+ g.fillStyle='#eeeeee';g.font='30px system-ui';g.textAlign='center';g.fillText('Evolução do patrimônio',384,48);
+ if(h.length>1){
+  const v=h.map(x=>x.patrimonio),min=Math.min(...v),amp=Math.max(...v)-min||1;g.lineWidth=5;g.beginPath();
+  v.forEach((n,i)=>g[i?'lineTo':'moveTo'](40+i*688/(v.length-1),250-(n-min)/amp*170));g.stroke();
+ }else g.fillText('O gráfico aparece com dois registros',384,165);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(7,7*288/768),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
+ m.position.set(0,3,-6.86);cen.add(m);
+}
+function ata(data){
+ const h=dados.historico||[],i=h.findIndex(x=>x.data===data),f=h[i],a=h[i-1],ha=dados.historicoAtivos||[];
+ if(!f)return;
+ $('tela').innerHTML=`<button class="btn" data-m="0">Voltar ao resumo</button><h2>Ata de ${br(data)}</h2><small>Números do fechamento registrado</small>`+
+  linha('Patrimônio',brl(f.patrimonio))+linha('Custo',brl(f.custo))+(a?periodo(a,f,a.data,f.data)+destaques(ha.filter(x=>x.data===f.data),ha.filter(x=>x.data===a.data)):'<p>Primeiro registro, sem comparação.</p>');
+ scrollTo(0,0);
+}
 function salaReuniao(){
  giro=0.12;alto=0.8;base=21;const sim=aberta();
  peca(cx(13,0.2,14),CINZA,0,-0.1,0);peca(cx(13,4.6,0.2),0x1b1b1e,0,2.3,-7);peca(cx(0.2,4.6,14),0x2b2b30,-6.5,2.3,0);
- quadro(sim?'Reunião de diretoria em andamento':'Próxima reunião hoje às 19h30');
+ telao();const fm=destaqueMes();placa(fm?'★ Funcionário do mês: '+dados.funcionarios.find(f=>f.ativo===fm.a).nome+' ('+fm.a+')':'★ Funcionário do mês: a definir',0,4.75,-6.7,6.5);
+ if(!sim)placa('Próxima reunião às 19h30',0,1.7,1,4);
  for(const x of [-5.6,5.6])janela(x,2.4,-6.86,1.4);for(const z of [-4,0,4])janela(-6.37,2.4,z,2.4,true);
  peca(cx(2.8,0.14,8),0x3b2616,0,0.88,0);peca(cx(2.9,0.05,8.1),OURO,0,0.8,0);for(const z of [-3,3])peca(cx(1.6,0.8,0.3),PRETO,0,0.4,z);
  const lugares=[[0,-4.9,0,0]];for(let i=0;i<6;i++)lugares.push([i<3?-2:2,(i%3-1)*2.5,i<3?Math.PI/2:-Math.PI/2,i+1]);
@@ -404,7 +446,7 @@ function salaReuniao(){
   if(sim){const d={m:n};pessoa(0,0,n?0x26272e:0x17171a,[0xe0ac82,0x9c6b48,0xc98e66][n%3],[0x171210,0x4a2e1b,0x8a6a3a][n%3],n?0x33415c:OURO,d);peca(cx(0.5,0.02,0.35),0xf2f2f2,0,0.96,0.85,d)}
   else{peca(cx(0.75,0.1,0.65),PRETO,0,0.52,0);peca(cx(0.75,0.95,0.1),PRETO,0,1.05,-0.34)}
   cen=sala;
-  if(sim){const s=placa(n?CHEFES[n]+' · '+ANDARES.find(a=>a[0]===n)[1]:'CEO · Resumo geral',x,n?2.35:2.8,z,n?2.7:3);s.userData={m:n};alvos.push(s)}
+  if(sim){const s=placa(n?CHEFES[n]+' · '+ANDARES.find(a=>a[0]===n)[1]:'CEO · Resumo geral',x,n?2.35:2.2,z,n?2.7:3);s.userData={m:n};alvos.push(s)}
  }
  maos.forEach((o,i)=>o.fase+=Math.floor(i/4)*1.3);
  bebedouro(-5.6,5.6);predioAbaixo();
@@ -421,6 +463,8 @@ function pauta(n){
  let h=`<button class="btn" data-a="7">Voltar à sala de reuniões</button><h2>${n?'Relatório de '+CHEFES[n]:'Resumo geral do dia'}</h2><small>${br(hoje)}</small>`;
  h+=linha('Valor atual',brl(falta.length?null:t.reduce((s,x)=>s+x.valor,0)))+(falta.length?`<p>Sem valor: ${falta.join(', ')}</p>`:'');
  h+=comp.length?`<small>Comparado com ${br(ant.data)}</small>`+linha('Resultado do dia',lp(dif))+linha('Proventos',brl(soma('provento','valor')))+destaques(comp,antes):'<p>Ainda não há registro anterior para comparar.</p>';
+ const av=alertas(ids);h+='<h3>Avisos da pauta</h3>'+(av.length?av.map(x=>`<p>⚠ ${x}</p>`).join(''):'<p>Nenhum aviso.</p>');
+ if(!n){const fm=destaqueMes();h+='<h3>Funcionário do mês (parcial)</h3>'+(fm?`<blockquote>★ ${EQ[fm.a][0]} (${fm.a}): ${lp(fm.v)} no mês</blockquote>`:'<p>Ainda sem destaque.</p>')+'<h3>Atas anteriores</h3>'+((dados.historico||[]).filter(x=>x.data<hoje).slice(-30).reverse().map(x=>`<button class="btn" data-ata="${x.data}">Ata de ${br(x.data)}</button>`).join('')||'<p>Ainda não há atas.</p>')}
  $('tela').innerHTML=h;scrollTo(0,0);
 }
 function montar(){
